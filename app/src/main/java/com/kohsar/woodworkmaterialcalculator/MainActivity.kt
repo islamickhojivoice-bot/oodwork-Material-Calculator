@@ -145,10 +145,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(text("Woodwork Material Calculator", 25f))
         root.addView(text("Offline • Sheet stock 48 × 96 inches", 16f))
         root.addView(text("اصل cutting calculation: piece size + quantity + rotation + kerf", 14f))
+        val sketchButton = button("Read Almari Sketch / خاکے کی تصویر پڑھیں")
+        root.addView(sketchButton)
+        sketchButton.setOnClickListener {
+            startActivityForResult(android.content.Intent(this, SketchReaderActivity::class.java), 4110)
+        }
 
         root.addView(text("Default material for new pieces / نئے پیس کا مٹیریل", 16f))
-        val material = Spinner(this).apply {
-            adapter = ArrayAdapter(
+        val material = Spinner(this).apply {            adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
                 listOf("Lamination", "Lasani", "UV", "Press")
@@ -293,11 +297,31 @@ class MainActivity : AppCompatActivity() {
 
         addPieceRow()
         addPieceRow()
+        val sketchJson = ratePrefs.getString("pending_sketch_pieces", null)
+        if (!sketchJson.isNullOrBlank()) {
+            try {
+                val sketchArray = org.json.JSONArray(sketchJson)
+                while (pieceContainer.childCount < sketchArray.length()) addPieceRow()
+                for (i in 0 until sketchArray.length()) {
+                    val item = sketchArray.getJSONObject(i)
+                    val row = pieceContainer.getChildAt(i) as LinearLayout
+                    (row.getChildAt(0) as EditText).setText(item.optString("name"))
+                    (row.getChildAt(1) as EditText).setText(item.optString("width"))
+                    (row.getChildAt(2) as EditText).setText(item.optString("height"))
+                    (row.getChildAt(3) as EditText).setText(item.optString("quantity", "1"))
+                    val mat = item.optString("material", "Lamination")
+                    (row.getChildAt(4) as Spinner).setSelection(listOf("Lamination", "Lasani", "UV", "Press").indexOf(mat).coerceAtLeast(0))
+                }
+                ratePrefs.edit().remove("pending_sketch_pieces").apply()
+                Toast.makeText(this, "Sketch pieces loaded. Verify every size.", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not load sketch pieces; enter them manually.", Toast.LENGTH_LONG).show()
+            }
+        }
 
         val addRow = button("+ Add Piece")
         root.addView(addRow)
         addRow.setOnClickListener { addPieceRow() }
-
         root.addView(text("Kerf / blade cut (inch)", 16f))
         val kerfField = field("Example: 0.125")
         kerfField.setText("0.125")
@@ -447,7 +471,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
         scroll.addView(root)
-
         root.addView(text("Material Rates / سامان کے موجودہ ریٹ", 23f))
         root.addView(text("یہ rates صرف calculation reference کے لیے ہیں۔ Bill میں شامل نہیں ہوں گے۔", 14f))
 
@@ -597,8 +620,7 @@ class MainActivity : AppCompatActivity() {
             val remW = freeRect.width - chosenW
             val remH = freeRect.height - chosenH
             val gapX = if (remW > 1e-9) kerf else 0.0
-            val gapY = if (remH > 1e-9) kerf else 0.0
-            val rightW = remW - gapX
+            val gapY = if (remH > 1e-9) kerf else 0.0            val rightW = remW - gapX
             val bottomH = remH - gapY
 
             // Choose a guillotine split that preserves the larger useful offcut.
@@ -747,8 +769,7 @@ class MainActivity : AppCompatActivity() {
             groups.forEach { (materialType, materialPieces) ->
                 root.addView(text("===== " + materialType + " Sheet =====", 21f))
                 val sheets = calculateSheets(materialPieces, materialType)
-                val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }
-                val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
+                val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }                val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
                 root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 18f))
                 root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
                 val totalArea = materialPieces.sumOf { it.width * it.height * it.quantity }
@@ -897,8 +918,7 @@ class MainActivity : AppCompatActivity() {
                         item.put("value", array)
                     }
                 }
-                prefsObject.put(key, item)
-            }
+                prefsObject.put(key, item)            }
             root.put("preferences", prefsObject)
 
             pendingBackupBytes = root.toString(2).toByteArray(Charsets.UTF_8)
@@ -1047,8 +1067,7 @@ class MainActivity : AppCompatActivity() {
                         val date = java.text.SimpleDateFormat(
                             "dd-MM-yyyy  HH:mm", java.util.Locale.getDefault()
                         ).format(java.util.Date(record.optLong("createdAt")))
-                        val open = button("$name  •  $date")
-                        root.addView(open)
+                        val open = button("$name  •  $date")                        root.addView(open)
                         root.addView(text(work, 13f))
                         open.setOnClickListener {
                             val detail = StringBuilder()
@@ -1197,8 +1216,7 @@ class MainActivity : AppCompatActivity() {
             if (mime == "application/pdf") {
                 val pdf = android.graphics.pdf.PdfDocument()
                 val a4Width = 595
-                val a4Height = 842
-                val scale = a4Width.toFloat() / bitmap.width.toFloat()
+                val a4Height = 842                val scale = a4Width.toFloat() / bitmap.width.toFloat()
                 val scaledPageHeight = (bitmap.height * scale).toInt()
                 var sourceTop = 0
                 var pageNumber = 1
