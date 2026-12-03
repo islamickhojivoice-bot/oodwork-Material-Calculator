@@ -1029,8 +1029,8 @@ class MainActivity : AppCompatActivity() {
                         root.addView(text(work, 13f))
                         open.setOnClickListener {
                             val detail = StringBuilder()
-                            detail.append("Work: ").append(work).append("\\n\\n")
-                            detail.append("Cutting Pieces:\\n")
+                            detail.append("Work: ").append(work).append("\n\n")
+                            detail.append("Cutting Pieces:\n")
                             val pieces = record.optJSONArray("pieces") ?: org.json.JSONArray()
                             for (i in 0 until pieces.length()) {
                                 val p = pieces.getJSONObject(i)
@@ -1038,15 +1038,15 @@ class MainActivity : AppCompatActivity() {
                                     .append(p.optString("width")).append(" × ")
                                     .append(p.optString("height")).append(" inch × ")
                                     .append(p.optInt("quantity")).append(" [")
-                                    .append(p.optString("material")).append("]\\n")
+                                    .append(p.optString("material")).append("]\n")
                             }
-                            detail.append("\\nMaterial / Hardware:\\n")
+                            detail.append("\nMaterial / Hardware:\n")
                             val materials = record.optJSONArray("materials") ?: org.json.JSONArray()
                             for (i in 0 until materials.length()) {
                                 val m = materials.getJSONObject(i)
                                 detail.append(m.optString("name")).append(": ")
                                     .append(m.optString("quantity")).append(" ")
-                                    .append(m.optString("unit")).append("\\n")
+                                    .append(m.optString("unit")).append("\n")
                             }
                             android.app.AlertDialog.Builder(this)
                                 .setTitle(name)
