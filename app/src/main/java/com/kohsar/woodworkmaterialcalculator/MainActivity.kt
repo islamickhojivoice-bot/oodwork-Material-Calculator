@@ -394,6 +394,7 @@ class MainActivity : AppCompatActivity() {
     private fun calculateSheets(input: List<CutPiece>): List<SheetLayout> {
         val remaining = expandPieces(input)
             .sortedByDescending { max(it.width, it.height) }
+            .toMutableList()
 
         val sheets = mutableListOf<SheetLayout>()
 
