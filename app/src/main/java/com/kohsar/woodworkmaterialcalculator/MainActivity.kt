@@ -1096,13 +1096,23 @@ class MainActivity : AppCompatActivity() {
             addLine("CUTTING PIECES", true)
 
             val pieces = record.optJSONArray("pieces") ?: org.json.JSONArray()
+            val exportAreaByMaterial = linkedMapOf<String, Double>()
             for (i in 0 until pieces.length()) {
                 val p = pieces.getJSONObject(i)
+                val materialType = p.optString("material")
+                val pieceArea = p.optDouble("width") * p.optDouble("height") * p.optInt("quantity")
+                exportAreaByMaterial[materialType] =
+                    (exportAreaByMaterial[materialType] ?: 0.0) + pieceArea
                 addLine(
                     p.optString("name") + " | " +
                             p.optString("width") + " x " + p.optString("height") +
                             " in | Qty " + p.optInt("quantity") +
-                            " | " + p.optString("material")
+                            " | " + materialType
+                )
+            }
+            exportAreaByMaterial.forEach { (materialType, area) ->
+                addLine(
+                    materialType + " total required area: " + format(area) + " sq.in"
                 )
             }
 
