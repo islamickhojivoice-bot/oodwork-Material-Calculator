@@ -447,7 +447,7 @@ class MainActivity : AppCompatActivity() {
 
             x += pw + kerf
             rowHeight = max(rowHeight, ph)
-            usedWidth = max(usedWidth, x)
+            usedWidth = max(usedWidth, x - kerf)
             usedHeight = max(usedHeight, y + ph)
         }
 
@@ -462,27 +462,30 @@ class MainActivity : AppCompatActivity() {
         val sheets = mutableListOf<SheetLayout>()
 
         while (remaining.isNotEmpty()) {
-            var bestCount = 0
-            var bestStart = -1
+            var bestIndices: List<Int> = emptyList()
             var bestLayout: SheetLayout? = null
 
             for (start in remaining.indices) {
-                val trial = mutableListOf<CutPiece>()
+                val trialPieces = mutableListOf<CutPiece>()
+                val trialIndices = mutableListOf<Int>()
+
                 for (i in start until remaining.size) {
                     val candidate = remaining[i]
-                    val test = trial.toMutableList()
+                    val test = trialPieces.toMutableList()
                     test.add(candidate)
                     val layout = packSheet(test) ?: continue
-                    trial.add(candidate)
-                    if (trial.size > bestCount) {
-                        bestCount = trial.size
-                        bestStart = start
+
+                    trialPieces.add(candidate)
+                    trialIndices.add(i)
+
+                    if (trialIndices.size > bestIndices.size) {
+                        bestIndices = trialIndices.toList()
                         bestLayout = layout
                     }
                 }
             }
 
-            if (bestLayout == null || bestCount == 0) {
+            if (bestLayout == null || bestIndices.isEmpty()) {
                 throw IllegalArgumentException(
                     "Piece " + remaining.first().name + " (" +
                             remaining.first().width + " × " +
@@ -492,8 +495,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             sheets.add(bestLayout)
-            repeat(bestCount) {
-                remaining.removeAt(bestStart)
+            bestIndices.sortedDescending().forEach { index ->
+                remaining.removeAt(index)
             }
         }
 
