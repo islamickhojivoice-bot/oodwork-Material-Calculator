@@ -403,7 +403,6 @@ class MainActivity : AppCompatActivity() {
             if ((drawerCountValue ?: 0) > 0) {
                 val drawers = drawerCountValue!!.toDouble()
                 rawMaterials.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
-                rawMaterials.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per drawer handles"))
             }
 
             // Aggregate all hardware/material lines together so the same item is never shown twice.
@@ -677,12 +676,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (work == "Kitchen Almari") {
-            result.add(MaterialLine("PVC Edge Tape", 1.0, "lot", "Enter/edit actual running length after edge measurement"))
-            result.add(MaterialLine("Gola / Aluminium Profile", 1.0, "lot", "Enter/edit actual running length after measurement"))
-            result.add(MaterialLine("L- Patti / کونی", 1.0, "lot", "Front edge support; enter actual length"))
-            result.add(MaterialLine("Silicone", 1.0, "tube", "Provisional allowance; edit to actual use"))
-            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Provisional allowance; edit to actual use"))
-            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Provisional allowance; edit to actual use"))
+            // Do not guess consumable quantities: add only counts explicitly entered
+            // by the carpenter or quantities backed by a confirmed workshop rule.
             if ((kitchenDoorCount ?: 0) > 0) {
                 result.add(MaterialLine("Kitchen Side-opening Doors", kitchenDoorCount!!.toDouble(), "doors", "Door count entered by user"))
             }
@@ -691,19 +686,15 @@ class MainActivity : AppCompatActivity() {
                 result.add(MaterialLine("1/2-inch Screw", kitchenHingeCount!!.toDouble() * 4.0, "pcs", "4 screws per hinge; kitchen screw size per workshop rule"))
             }
             if ((upwardDoorCount ?: 0) > 0) {
-                result.add(MaterialLine("Lift-Up / Gas Stay Mechanism", upwardDoorCount!!.toDouble(), "sets", "One set per upward door as editable starting quantity"))
+                result.add(MaterialLine("Lift-Up / Gas Stay Mechanism", upwardDoorCount!!.toDouble(), "sets", "Starting estimate: confirm actual fitting quantity"))
             }
             if ((drawerCount ?: 0) > 0 && channelSize != null) {
-                result.add(MaterialLine("Drawer Channel " + channelSize + "-inch", drawerCount!!.toDouble(), "sets", "One pair/set per drawer; verify actual fitting"))
+                result.add(MaterialLine("Drawer Channel " + channelSize + "-inch", drawerCount!!.toDouble(), "sets", "Starting estimate: one pair/set per drawer; confirm actual fitting"))
             }
-            result.add(MaterialLine("Kitchen Leg / Paye", 1.0, "lot", "Quantity depends on base layout; edit after layout"))
         }
 
-        if (work == "Dressing Almari") {
-            result.add(MaterialLine("PVC Edge Tape", 1.0, "roll/lot", "Almari edge finishing; exact quantity remains editable"))
-            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Assembly allowance"))
-            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Assembly allowance"))
-        }
+        // Edge tape, profiles, adhesives and legs depend on the actual design.
+        // They are deliberately not auto-filled with invented one-lot quantities.
 
         return result
     }
