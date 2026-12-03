@@ -38,12 +38,58 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("material_rates", MODE_PRIVATE)
     }
 
+    // Reference-only market rates. These are NEVER added to the final material bill.
+    // Values can be changed by the user and are saved offline on the phone.
     private val defaultRates = linkedMapOf(
-        "UV" to 3200.0,
-        "Lasani" to 4800.0,
-        "Press" to 0.0,
-        "Lamination" to 3200.0,
-        "Lakar / Timber" to 67.0
+        "UV Sheet" to 3200.0,
+        "Lasani Sheet" to 4800.0,
+        "Press Sheet" to 0.0,
+        "Lamination Sheet" to 3200.0,
+        "Lakar / Timber" to 67.0,
+        "PVC Edge Tape" to 0.0,
+        "Gola / Aluminium Profile" to 0.0,
+        "L- Patti / کونی" to 0.0,
+        "PVC Panel" to 0.0,
+        "Wallpaper" to 0.0,
+        "Silicone" to 0.0,
+        "Glue / Gilue" to 0.0,
+        "Samad Bond" to 0.0,
+        "Elfy" to 0.0,
+        "Jimsa" to 0.0,
+        "Hanger Pipe" to 0.0,
+        "Bracket" to 0.0,
+        "Kitchen Leg / Paye" to 0.0,
+        "2-inch Steel Keel" to 0.0,
+        "Steel Nail / Keel" to 0.0,
+        "T-Keel / Headless Nail" to 0.0,
+        "1/2-inch Screw" to 0.0,
+        "3/4-inch Screw" to 0.0,
+        "1-inch Screw" to 0.0,
+        "1-1/2-inch Screw" to 0.0,
+        "1-1/2 Black Screw" to 0.0,
+        "2-inch Screw" to 0.0,
+        "2-1/2-inch Screw" to 0.0,
+        "3/4 #6 Screw" to 0.0,
+        "3/4 #4 Screw" to 0.0,
+        "1/2 #4 Screw" to 0.0,
+        "3/4 #17 Nail" to 0.0,
+        "3/4 #20 Nail" to 0.0,
+        "1-1/2 #17 Nail" to 0.0,
+        "Door Hinge / Qabza" to 0.0,
+        "Kitchen Hinge" to 0.0,
+        "Lift-Up / Gas Stay Mechanism" to 0.0,
+        "Drawer Channel 10-inch" to 0.0,
+        "Drawer Channel 12-inch" to 0.0,
+        "Drawer Channel 14-inch" to 0.0,
+        "Drawer Channel 16-inch" to 0.0,
+        "Drawer Channel 18-inch" to 0.0,
+        "Drawer Lock" to 0.0,
+        "Door Lock" to 0.0,
+        "Door Catcher / کیچر" to 0.0,
+        "Magnet" to 0.0,
+        "Handle" to 0.0,
+        "Chadar Handle" to 0.0,
+        "Screw Packet / Dabi" to 0.0
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,7 +156,7 @@ class MainActivity : AppCompatActivity() {
         fun refreshRateInfo() {
             rateInfo.removeAllViews()
             defaultRates.keys.forEach { name ->
-                val unit = if (name == "Lakar / Timber") "per ft" else "per sheet"
+                val unit = rateUnit(name)
                 rateInfo.addView(
                     text(name + ": " + format(currentRate(name)) + " PKR " + unit, 14f)
                 )
@@ -215,6 +261,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
     }
 
+    private fun rateUnit(name: String): String {
+        return when {
+            name == "Lakar / Timber" -> "PKR per ft"
+            name.contains("Sheet") -> "PKR per sheet"
+            name.contains("Tape") || name.contains("Profile") || name.contains("Patti") ||
+                    name.contains("Pipe") || name.contains("Channel") -> "PKR per ft"
+            name.contains("Silicone") || name.contains("Glue") || name.contains("Bond") ||
+                    name.contains("Elfy") || name.contains("Jimsa") -> "PKR per tube/pack"
+            name.contains("Screw Packet") -> "PKR per packet"
+            name.contains("Screw") || name.contains("Nail") || name.contains("Keel") -> "PKR per pack"
+            else -> "PKR per piece"
+        }
+    }
+
     private fun showRateEditor() {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
@@ -228,7 +288,7 @@ class MainActivity : AppCompatActivity() {
 
         val fields = linkedMapOf<String, EditText>()
         defaultRates.keys.forEach { name ->
-            val unit = if (name == "Lakar / Timber") "PKR per ft" else "PKR per sheet"
+            val unit = rateUnit(name)
             root.addView(text(name + " — " + unit, 16f))
             val e = field("Rate")
             e.setText(format(ratePrefs.getFloat(name, defaultRates[name]!!.toFloat()).toDouble()))
