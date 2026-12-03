@@ -1,69 +1,350 @@
 package com.kohsar.woodworkmaterialcalculator
 
 import android.os.Bundle
+import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
-import kotlin.math.ceil
+import kotlin.math.max
 
-data class MaterialLine(val name:String,var qty:Double,var unit:String)
+data class CutPiece(
+    val name: String,
+    val width: Double,
+    val height: Double,
+    val quantity: Int
+)
 
-class MainActivity: AppCompatActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); showHome() }
+data class PlacedPiece(
+    val name: String,
+    val width: Double,
+    val height: Double,
+    val x: Double,
+    val y: Double,
+    val rotated: Boolean
+)
+
+data class SheetLayout(
+    val pieces: MutableList<PlacedPiece>,
+    val usedWidth: Double,
+    val usedHeight: Double
+)
+
+class MainActivity : AppCompatActivity() {
+
+    private val sheetWidth = 48.0
+    private val sheetHeight = 96.0
+    private var kerf = 0.125
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showHome()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun text(value: String, size: Float = 16f): TextView =
+        TextView(this).apply {
+            this.text = value
+            textSize = size
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+
+    private fun field(hint: String): EditText =
+        EditText(this).apply {
+            this.hint = hint
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+
+    private fun button(label: String): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+        }
 
     private fun showHome() {
-        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,32,32,32)}
-        root.addView(TextView(this).apply{text="Woodwork Material Calculator";textSize=26f})
-        root.addView(TextView(this).apply{text="Offline • Sheet stock 48×96 inches";textSize=16f})
-        val work=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Dressing Almari","Kitchen Almari","Room Door","Custom Work"))}
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        scroll.addView(root)
+
+        root.addView(text("Woodwork Material Calculator", 25f))
+        root.addView(text("Offline • Sheet stock 48 × 96 inches", 16f))
+        root.addView(text("اصل cutting calculation: piece size + quantity + rotation + kerf", 14f))
+
+        root.addView(text("Material / Sheet Type", 16f))
+        val material = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("UV", "Lasani", "Press", "Lamination")
+            )
+        }
+        root.addView(material)
+
+        root.addView(text("Work / Item", 16f))
+        val work = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf(
+                    "Dressing Almari",
+                    "Kitchen Almari",
+                    "Room Door",
+                    "Custom Work"
+                )
+            )
+        }
         root.addView(work)
-        fun field(h:String)=EditText(this).apply{hint=h}
-        val w=field("Width (inches)"); val h=field("Height (inches)"); val d=field("Depth (inches)")
-        root.addView(w);root.addView(h);root.addView(d)
-        val calc=Button(this).apply{text="Calculate Material"}
-        root.addView(calc)
-        calc.setOnClickListener{
-            val width=w.text.toString().toDoubleOrNull()?:0.0
-            val height=h.text.toString().toDoubleOrNull()?:0.0
-            val depth=d.text.toString().toDoubleOrNull()?:0.0
-            showResult(work.selectedItem.toString(),width,height,depth)
+
+        root.addView(text("Add required cutting pieces", 18f))
+        val pieceContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        setContentView(root)
+        root.addView(pieceContainer)
+
+        fun addPieceRow() {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            val name = EditText(this).apply {
+                hint = "Piece name"
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f)
+            }
+            val width = field("W").apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val height = field("H").apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val qty = field("Qty").apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            row.addView(name)
+            row.addView(width)
+            row.addView(height)
+            row.addView(qty)
+            pieceContainer.addView(row)
+        }
+
+        addPieceRow()
+        addPieceRow()
+
+        val addRow = button("+ Add Piece")
+        root.addView(addRow)
+        addRow.setOnClickListener { addPieceRow() }
+
+        root.addView(text("Kerf / blade cut (inch)", 16f))
+        val kerfField = field("Example: 0.125")
+        kerfField.setText("0.125")
+        root.addView(kerfField)
+
+        val calculate = button("Calculate 48 × 96 Cutting")
+        root.addView(calculate)
+
+        calculate.setOnClickListener {
+            val pieces = mutableListOf<CutPiece>()
+
+            for (i in 0 until pieceContainer.childCount) {
+                val row = pieceContainer.getChildAt(i) as LinearLayout
+                val name = (row.getChildAt(0) as EditText).text.toString().trim()
+                val width = (row.getChildAt(1) as EditText).text.toString().toDoubleOrNull()
+                val height = (row.getChildAt(2) as EditText).text.toString().toDoubleOrNull()
+                val qty = (row.getChildAt(3) as EditText).text.toString().toIntOrNull()
+
+                if (name.isNotEmpty() && width != null && height != null && qty != null && qty > 0) {
+                    pieces.add(CutPiece(name, width, height, qty))
+                }
+            }
+
+            val k = kerfField.text.toString().toDoubleOrNull()
+            kerf = if (k != null && k >= 0) k else 0.125
+
+            if (pieces.isEmpty()) {
+                Toast.makeText(this, "کم از کم ایک piece درج کریں", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            showCuttingResult(material.selectedItem.toString(), work.selectedItem.toString(), pieces)
+        }
+
+        root.addView(text("مثال: 18 × 96 کے 2 pieces ایک 48 × 96 sheet میں آ سکتے ہیں؛ بچا ہوا حصہ بھی result میں دکھایا جائے گا۔", 13f))
+        setContentView(scroll)
     }
 
-    private fun showResult(type:String,width:Double,height:Double,depth:Double) {
-        val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,24,24,24)}
-        root.addView(TextView(this).apply{text="$type  $width×$height  Depth $depth";textSize=20f})
-        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        root.addView(list)
-        val lines=mutableListOf<MaterialLine>()
-        if(type=="Dressing Almari") {
-            lines.add(MaterialLine("Side pieces",2.0,"pcs"))
-            lines.add(MaterialLine("48×96 sheet stock",ceil((height*2)/48.0),"sheets"))
+    private fun expandPieces(input: List<CutPiece>): List<CutPiece> {
+        val result = mutableListOf<CutPiece>()
+        input.forEach { piece ->
+            repeat(piece.quantity) {
+                result.add(CutPiece(piece.name, piece.width, piece.height, 1))
+            }
         }
-        if(type=="Kitchen Almari" && depth>0 && depth<=12) lines.add(MaterialLine("12-inch kitchen pieces",ceil(width/12.0),"pcs"))
-        if(type=="Room Door") {
-            val hinges=if(height>33)4 else 3
-            lines.add(MaterialLine("Qabza",hinges.toDouble(),"pcs"))
-            lines.add(MaterialLine("1-inch screws (4 per qabza)",hinges*4.0+2,"pcs"))
-            lines.add(MaterialLine("1½-inch screws",hinges*4.0+2,"pcs"))
-        }
-        if(lines.isEmpty()) lines.add(MaterialLine("Custom material",1.0,"pcs"))
-        lines.forEach { item -> list.addView(TextView(this).apply{text=item.name+": "+item.qty+" "+item.unit;textSize=17f;setPadding(12,12,12,12)})}
-        val add=Button(this).apply{text="Add Your Own Material / اپنا سامان شامل کریں"}
-        root.addView(add); add.setOnClickListener{addCustomMaterial(root,list)}
-        val back=Button(this).apply{text="Back"};root.addView(back);back.setOnClickListener{showHome()}
-        setContentView(root)
+        return result
     }
 
-    private fun addCustomMaterial(root:LinearLayout,list:LinearLayout){
-        val name=EditText(this).apply{hint="Material name / سامان کا نام"}
-        val qty=EditText(this).apply{hint="Quantity / مقدار"}
-        val unit=EditText(this).apply{hint="Unit / اکائی"}
-        val add=Button(this).apply{text="Add"}
-        root.addView(name);root.addView(qty);root.addView(unit);root.addView(add)
-        add.setOnClickListener{
-            list.addView(TextView(this).apply{text=name.text.toString()+": "+qty.text.toString()+" "+unit.text.toString();textSize=17f;setPadding(12,12,12,12)})
-            name.setText("");qty.setText("");unit.setText("")
+    private fun fits(w: Double, h: Double): Boolean =
+        w <= sheetWidth + 1e-9 && h <= sheetHeight + 1e-9
+
+    private fun packSheet(pieces: MutableList<CutPiece>): SheetLayout? {
+        if (pieces.isEmpty()) return null
+
+        val placed = mutableListOf<PlacedPiece>()
+        var x = 0.0
+        var y = 0.0
+        var rowHeight = 0.0
+        var usedWidth = 0.0
+        var usedHeight = 0.0
+
+        for (piece in pieces) {
+            val normalW = piece.width
+            val normalH = piece.height
+            val rotatedW = piece.height
+            val rotatedH = piece.width
+
+            var pw = normalW
+            var ph = normalH
+            var rotated = false
+
+            if (!fits(pw, ph)) {
+                if (fits(rotatedW, rotatedH)) {
+                    pw = rotatedW
+                    ph = rotatedH
+                    rotated = true
+                } else {
+                    return null
+                }
+            }
+
+            if (x > 0 && x + pw > sheetWidth + 1e-9) {
+                x = 0.0
+                y += rowHeight + kerf
+                rowHeight = 0.0
+            }
+
+            if (y + ph > sheetHeight + 1e-9) {
+                return null
+            }
+
+            placed.add(
+                PlacedPiece(
+                    piece.name,
+                    pw,
+                    ph,
+                    x,
+                    y,
+                    rotated
+                )
+            )
+
+            x += pw + kerf
+            rowHeight = max(rowHeight, ph)
+            usedWidth = max(usedWidth, x)
+            usedHeight = max(usedHeight, y + ph)
         }
+
+        return SheetLayout(placed, usedWidth, usedHeight)
     }
+
+    private fun calculateSheets(input: List<CutPiece>): List<SheetLayout> {
+        val remaining = expandPieces(input)
+            .sortedByDescending { max(it.width, it.height) }
+
+        val sheets = mutableListOf<SheetLayout>()
+
+        while (remaining.isNotEmpty()) {
+            var bestCount = 0
+            var bestLayout: SheetLayout? = null
+
+            for (start in remaining.indices) {
+                val trial = mutableListOf<CutPiece>()
+                for (i in start until remaining.size) {
+                    val candidate = remaining[i]
+                    val test = trial.toMutableList()
+                    test.add(candidate)
+                    val layout = packSheet(test) ?: continue
+                    trial.add(candidate)
+                    if (trial.size > bestCount) {
+                        bestCount = trial.size
+                        bestLayout = layout
+                    }
+                }
+            }
+
+            if (bestLayout == null || bestCount == 0) {
+                throw IllegalArgumentException(
+                    "Piece " + remaining.first().name + " (" +
+                            remaining.first().width + " × " +
+                            remaining.first().height +
+                            ") does not fit in 48 × 96."
+                )
+            }
+
+            sheets.add(bestLayout)
+            repeat(bestCount) {
+                remaining.removeAt(0)
+            }
+        }
+
+        return sheets
+    }
+
+    private fun showCuttingResult(material: String, work: String, pieces: List<CutPiece>) {
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        scroll.addView(root)
+
+        root.addView(text("Cutting Result", 24f))
+        root.addView(text(work + " • " + material + " • Stock 48 × 96", 17f))
+        root.addView(text("Kerf: " + String.format("%.3f", kerf) + " inch", 14f))
+
+        try {
+            val sheets = calculateSheets(pieces)
+
+            root.addView(text("Sheets required: " + sheets.size, 20f))
+
+            sheets.forEachIndexed { index, sheet ->
+                root.addView(text("Sheet " + (index + 1), 19f))
+                sheet.pieces.forEach { p ->
+                    val rotation = if (p.rotated) " • rotated" else ""
+                    root.addView(
+                        text(
+                            p.name + ": " + format(p.width) + " × " + format(p.height) +
+                                    " at (" + format(p.x) + ", " + format(p.y) + ")" + rotation,
+                            15f
+                        )
+                    )
+                }
+
+                val leftW = max(0.0, sheetWidth - sheet.usedWidth)
+                val leftH = max(0.0, sheetHeight - sheet.usedHeight)
+                root.addView(
+                    text(
+                        "Used: " + format(sheet.usedWidth) + " × " + format(sheet.usedHeight) +
+                                " | remaining edge: " + format(leftW) + " × " + format(leftH),
+                        14f
+                    )
+                )
+            }
+
+            val back = button("Back / دوبارہ Calculation")
+            root.addView(back)
+            back.setOnClickListener { showHome() }
+        } catch (e: IllegalArgumentException) {
+            root.addView(text("Calculation error: " + e.message, 17f))
+            val back = button("Back")
+            root.addView(back)
+            back.setOnClickListener { showHome() }
+        }
+
+        setContentView(scroll)
+    }
+
+    private fun format(value: Double): String =
+        if (value % 1.0 == 0.0) value.toInt().toString()
+        else String.format("%.2f", value)
 }
