@@ -686,10 +686,10 @@ class MainActivity : AppCompatActivity() {
 
         try {
             root.addView(text("Material / Hardware List", 20f))
+            val materialQuantityFields = mutableListOf<Pair<MaterialLine, EditText>>()
             if (materials.isEmpty()) {
                 root.addView(text("No automatic hardware rule matched the entered information.", 14f))
             } else {
-                val materialQuantityFields = mutableListOf<Pair<MaterialLine, EditText>>()
                 materials.forEach { line ->
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
