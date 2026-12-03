@@ -34,6 +34,18 @@ class MainActivity : AppCompatActivity() {
     private val sheetHeight = 96.0
     private var kerf = 0.125
 
+    private val ratePrefs by lazy {
+        getSharedPreferences("material_rates", MODE_PRIVATE)
+    }
+
+    private val defaultRates = linkedMapOf(
+        "UV" to 3200.0,
+        "Lasani" to 4800.0,
+        "Press" to 0.0,
+        "Lamination" to 3200.0,
+        "Lakar / Timber" to 67.0
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showHome()
@@ -83,6 +95,35 @@ class MainActivity : AppCompatActivity() {
             )
         }
         root.addView(material)
+
+        root.addView(text("Current estimated rates (not included in bill)", 17f))
+        root.addView(text("یہ صرف اندازاً rate ہے۔ Bill میں rate/amount شامل نہیں ہوگا۔", 13f))
+
+        val rateInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        root.addView(rateInfo)
+
+        fun currentRate(name: String): Double =
+            ratePrefs.getFloat(name, defaultRates[name]!!.toFloat()).toDouble()
+
+        fun refreshRateInfo() {
+            rateInfo.removeAllViews()
+            defaultRates.keys.forEach { name ->
+                val unit = if (name == "Lakar / Timber") "per ft" else "per sheet"
+                rateInfo.addView(
+                    text(name + ": " + format(currentRate(name)) + " PKR " + unit, 14f)
+                )
+            }
+        }
+
+        refreshRateInfo()
+
+        val editRates = button("Edit / Update Rates")
+        root.addView(editRates)
+        editRates.setOnClickListener {
+            showRateEditor()
+        }
 
         root.addView(text("Work / Item", 16f))
         val work = Spinner(this).apply {
@@ -171,6 +212,49 @@ class MainActivity : AppCompatActivity() {
         }
 
         root.addView(text("مثال: 18 × 96 کے 2 pieces ایک 48 × 96 sheet میں آ سکتے ہیں؛ بچا ہوا حصہ بھی result میں دکھایا جائے گا۔", 13f))
+        setContentView(scroll)
+    }
+
+    private fun showRateEditor() {
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        scroll.addView(root)
+
+        root.addView(text("Material Rates / سامان کے موجودہ ریٹ", 23f))
+        root.addView(text("یہ rates صرف calculation reference کے لیے ہیں۔ Bill میں شامل نہیں ہوں گے۔", 14f))
+
+        val fields = linkedMapOf<String, EditText>()
+        defaultRates.keys.forEach { name ->
+            val unit = if (name == "Lakar / Timber") "PKR per ft" else "PKR per sheet"
+            root.addView(text(name + " — " + unit, 16f))
+            val e = field("Rate")
+            e.setText(format(ratePrefs.getFloat(name, defaultRates[name]!!.toFloat()).toDouble()))
+            root.addView(e)
+            fields[name] = e
+        }
+
+        val save = button("Save Rates / ریٹ محفوظ کریں")
+        root.addView(save)
+        save.setOnClickListener {
+            val editor = ratePrefs.edit()
+            fields.forEach { (name, e) ->
+                val value = e.text.toString().toDoubleOrNull()
+                if (value != null && value >= 0) {
+                    editor.putFloat(name, value.toFloat())
+                }
+            }
+            editor.apply()
+            Toast.makeText(this, "Rates updated / ریٹ اپڈیٹ ہو گئے", Toast.LENGTH_SHORT).show()
+            showHome()
+        }
+
+        val back = button("Back")
+        root.addView(back)
+        back.setOnClickListener { showHome() }
+
         setContentView(scroll)
     }
 
