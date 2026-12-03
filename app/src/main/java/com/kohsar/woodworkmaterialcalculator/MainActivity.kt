@@ -144,12 +144,12 @@ class MainActivity : AppCompatActivity() {
         root.addView(text("Offline • Sheet stock 48 × 96 inches", 16f))
         root.addView(text("اصل cutting calculation: piece size + quantity + rotation + kerf", 14f))
 
-        root.addView(text("Material / Sheet Type", 16f))
+        root.addView(text("Default material for new pieces / نئے پیس کا مٹیریل", 16f))
         val material = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("UV", "Lasani", "Press", "Lamination")
+                listOf("Lamination", "Lasani", "UV", "Press")
             )
         }
         root.addView(material)
@@ -269,7 +269,7 @@ class MainActivity : AppCompatActivity() {
                     android.R.layout.simple_spinner_dropdown_item,
                     listOf("Lamination", "Lasani", "UV", "Press")
                 )
-                setSelection(material.selectedItemPosition.coerceIn(0, 3))
+                setSelection(listOf("Lamination", "Lasani", "UV", "Press").indexOf(material.selectedItem.toString()).coerceAtLeast(0))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
