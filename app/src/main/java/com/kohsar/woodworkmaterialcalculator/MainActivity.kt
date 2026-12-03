@@ -147,8 +147,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(text("اصل cutting calculation: piece size + quantity + rotation + kerf", 14f))
         val sketchButton = button("Read Almari Sketch / خاکے کی تصویر پڑھیں")
         root.addView(sketchButton)
-        sketchButton.setOnClickListener {
-            startActivityForResult(android.content.Intent(this, SketchReaderActivity::class.java), 4110)
+        sketchButton.setOnClickListener {            startActivityForResult(android.content.Intent(this, SketchReaderActivity::class.java), 4110)
         }
 
         root.addView(text("Default material for new pieces / نئے پیس کا مٹیریل", 16f))
@@ -297,8 +296,7 @@ class MainActivity : AppCompatActivity() {
 
         addPieceRow()
         addPieceRow()
-        val sketchJson = ratePrefs.getString("pending_sketch_pieces", null)
-        if (!sketchJson.isNullOrBlank()) {
+        val sketchJson = ratePrefs.getString("pending_sketch_pieces", null)        if (!sketchJson.isNullOrBlank()) {
             try {
                 val sketchArray = org.json.JSONArray(sketchJson)
                 while (pieceContainer.childCount < sketchArray.length()) addPieceRow()
@@ -447,8 +445,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         root.addView(text("مثال: 18 × 96 کے 2 pieces ایک 48 × 96 sheet میں آ سکتے ہیں؛ بچا ہوا حصہ بھی result میں دکھایا جائے گا۔", 13f))
-        setContentView(scroll)
-    }
+        setContentView(scroll)    }
 
     private fun rateUnit(name: String): String {
         return when {
@@ -597,8 +594,7 @@ class MainActivity : AppCompatActivity() {
                 val si = working.lastIndex
                 for (ri in working[si].free.indices) {
                     consider(si, ri, working[si].free[ri])
-                }
-            }
+                }            }
 
             if (chosenSheet == -1) {
                 throw IllegalArgumentException(
@@ -747,8 +743,7 @@ class MainActivity : AppCompatActivity() {
             if (materials.isEmpty()) {
                 root.addView(text("No automatic hardware rule matched the entered information.", 14f))
             } else {
-                materials.forEach { line ->
-                    val row = LinearLayout(this).apply {
+                materials.forEach { line ->                    val row = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(0, dp(4), 0, dp(4))
                     }
@@ -897,8 +892,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     is Float -> {
                         item.put("type", "float")
-                        item.put("value", value.toDouble())
-                    }
+                        item.put("value", value.toDouble())                    }
                     is Int -> {
                         item.put("type", "int")
                         item.put("value", value)
@@ -1047,8 +1041,7 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }
+            setPadding(dp(20), dp(20), dp(20), dp(20))        }
         scroll.addView(root)
         root.addView(text("Saved Projects / محفوظہ پروجیکٹس", 23f))
 
@@ -1197,8 +1190,7 @@ class MainActivity : AppCompatActivity() {
                 for (word in words) {
                     val next = if (current.isEmpty()) word else current + " " + word
                     if (paint.measureText(next) > 1120 && current.isNotEmpty()) {
-                        canvas.drawText(current, 60f, y, paint)
-                        y += 42f
+                        canvas.drawText(current, 60f, y, paint)                        y += 42f
                         current = word
                     } else {
                         current = next
@@ -1282,6 +1274,10 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated API; kept for compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4110) {
+            if (resultCode == RESULT_OK) showHome()
+            return
+        }
         if (requestCode == 4102) {
             val bytes = pendingExportBytes; pendingExportBytes = null
             if (resultCode == RESULT_OK && data?.data != null && bytes != null) {
