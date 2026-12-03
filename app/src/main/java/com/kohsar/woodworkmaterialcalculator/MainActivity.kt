@@ -494,6 +494,23 @@ class MainActivity : AppCompatActivity() {
             result.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per handles"))
         }
 
+        if (work == "Kitchen Almari") {
+            result.add(MaterialLine("PVC Edge Tape", 1.0, "roll/lot", "Kitchen edge finishing; exact quantity remains editable"))
+            result.add(MaterialLine("Gola / Aluminium Profile", 1.0, "lot", "Kitchen profile; exact quantity remains editable"))
+            result.add(MaterialLine("L- Patti / کونی", 1.0, "lot", "Front edge support; exact quantity remains editable"))
+            result.add(MaterialLine("Silicone", 1.0, "tube", "Kitchen installation allowance"))
+            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Kitchen assembly allowance"))
+            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Kitchen assembly allowance"))
+            result.add(MaterialLine("Kitchen Hinge", 1.0, "lot", "Quantity depends on door count"))
+            result.add(MaterialLine("Kitchen Leg / Paye", 1.0, "lot", "Quantity depends on base layout"))
+        }
+
+        if (work == "Dressing Almari") {
+            result.add(MaterialLine("PVC Edge Tape", 1.0, "roll/lot", "Almari edge finishing; exact quantity remains editable"))
+            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Assembly allowance"))
+            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Assembly allowance"))
+        }
+
         return result
     }
 
