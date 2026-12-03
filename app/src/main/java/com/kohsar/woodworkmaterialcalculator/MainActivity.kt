@@ -358,12 +358,39 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val doorHeightValue = doorHeight.text.toString().toDoubleOrNull()
-            val drawerCountValue = drawerCount.text.toString().toIntOrNull()
-            val kitchenDoorCountValue = kitchenDoorCount.text.toString().toIntOrNull()
-            val upwardDoorCountValue = upwardDoorCount.text.toString().toIntOrNull()
-            val kitchenHingeCountValue = kitchenHingeCount.text.toString().toIntOrNull()
+            val doorHeightText = doorHeight.text.toString().trim()
+            val drawerCountText = drawerCount.text.toString().trim()
+            val kitchenDoorCountText = kitchenDoorCount.text.toString().trim()
+            val upwardDoorCountText = upwardDoorCount.text.toString().trim()
+            val kitchenHingeCountText = kitchenHingeCount.text.toString().trim()
+
+            val doorHeightValue = doorHeightText.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+            val drawerCountValue = drawerCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
+            val kitchenDoorCountValue = kitchenDoorCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
+            val upwardDoorCountValue = upwardDoorCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
+            val kitchenHingeCountValue = kitchenHingeCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
             val channelSizeValue = channelSize.selectedItem.toString().toIntOrNull()
+
+            if (doorHeightText.isNotEmpty() &&
+                (doorHeightValue == null || !doorHeightValue.isFinite() || doorHeightValue <= 0.0)
+            ) {
+                Toast.makeText(this, "Room Door height درست درج کریں؛ صفر یا منفی سائز قبول نہیں", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+
+            val countInputs = listOf(
+                "Drawers" to (drawerCountText to drawerCountValue),
+                "Kitchen doors" to (kitchenDoorCountText to kitchenDoorCountValue),
+                "Upward doors" to (upwardDoorCountText to upwardDoorCountValue),
+                "Kitchen hinges" to (kitchenHingeCountText to kitchenHingeCountValue)
+            )
+            val invalidCount = countInputs.firstOrNull { (_, input) ->
+                input.first.isNotEmpty() && (input.second == null || input.second < 0)
+            }
+            if (invalidCount != null) {
+                Toast.makeText(this, "${invalidCount.first}: quantity صفر یا مثبت مکمل عدد ہونی چاہیے", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
 
             val rawMaterials = selectedWorks.flatMap { selectedWork ->
                 calculateWorkshopMaterials(
