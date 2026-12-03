@@ -10,7 +10,8 @@ data class CutPiece(
     val name: String,
     val width: Double,
     val height: Double,
-    val quantity: Int
+    val quantity: Int,
+    val material: String = "Lamination"
 )
 
 data class PlacedPiece(
@@ -262,10 +263,23 @@ class MainActivity : AppCompatActivity() {
             val qty = field("Qty").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
+            val pieceMaterial = Spinner(this).apply {
+                adapter = ArrayAdapter(
+                    this@MainActivity,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    listOf("Lamination", "Lasani", "UV", "Press")
+                )
+                setSelection(material.selectedItemPosition.coerceIn(0, 3))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
             row.addView(name)
             row.addView(width)
             row.addView(height)
             row.addView(qty)
+            row.addView(pieceMaterial)
             pieceContainer.addView(row)
         }
 
@@ -293,9 +307,10 @@ class MainActivity : AppCompatActivity() {
                 val width = (row.getChildAt(1) as EditText).text.toString().toDoubleOrNull()
                 val height = (row.getChildAt(2) as EditText).text.toString().toDoubleOrNull()
                 val qty = (row.getChildAt(3) as EditText).text.toString().toIntOrNull()
+                val pieceMaterial = (row.getChildAt(4) as Spinner).selectedItem.toString()
 
                 if (name.isNotEmpty() && width != null && height != null && qty != null && qty > 0) {
-                    pieces.add(CutPiece(name, width, height, qty))
+                    pieces.add(CutPiece(name, width, height, qty, pieceMaterial))
                 }
             }
 
@@ -317,7 +332,6 @@ class MainActivity : AppCompatActivity() {
                 channelSize.selectedItem.toString().toIntOrNull()
             )
             showCuttingResult(
-                material.selectedItem.toString(),
                 work.selectedItem.toString(),
                 pieces,
                 materials
@@ -389,7 +403,7 @@ class MainActivity : AppCompatActivity() {
         val result = mutableListOf<CutPiece>()
         input.forEach { piece ->
             repeat(piece.quantity) {
-                result.add(CutPiece(piece.name, piece.width, piece.height, 1))
+                result.add(CutPiece(piece.name, piece.width, piece.height, 1, piece.material))
             }
         }
         return result
@@ -620,7 +634,7 @@ class MainActivity : AppCompatActivity() {
         return result
     }
 
-    private fun showCuttingResult(material: String, work: String, pieces: List<CutPiece>, materials: List<MaterialLine>) {
+    private fun showCuttingResult(work: String, pieces: List<CutPiece>, materials: List<MaterialLine>) {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -629,70 +643,64 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(root)
 
         root.addView(text("Cutting Result", 24f))
-        root.addView(text(work + " • " + material + " • Stock 48 × 96", 17f))
+        root.addView(text(work + " • Stock 48 × 96 inches", 17f))
+        root.addView(text("Rule: Lamination = Box / باکس؛ Lasani = Door / دروازہ", 15f))
         root.addView(text("Kerf: " + String.format("%.3f", kerf) + " inch", 14f))
 
         try {
-            val sheets = calculateSheets(pieces, material)
-
             root.addView(text("Material / Hardware List", 20f))
             if (materials.isEmpty()) {
                 root.addView(text("No automatic hardware rule matched the entered information.", 14f))
             } else {
                 materials.forEach { line ->
                     val note = if (line.note.isNotEmpty()) " — " + line.note else ""
-                    root.addView(
-                        text(line.name + ": " + format(line.quantity) + " " + line.unit + note, 15f)
-                    )
+                    root.addView(text(line.name + ": " + format(line.quantity) + " " + line.unit + note, 15f))
                 }
             }
 
-            val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }
-            val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
-            root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 20f))
-            root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
+            val groups = pieces.groupBy { it.material }
+            groups.forEach { (materialType, materialPieces) ->
+                root.addView(text("===== " + materialType + " Sheet =====", 21f))
+                val sheets = calculateSheets(materialPieces, materialType)
+                val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }
+                val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
+                root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 18f))
+                root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
 
-            var fullSheetNumber = 0
-            var remnantNumber = 0
-            sheets.forEach { sheet ->
-                val heading = if (sheet.usedStoredRemnant) {
-                    remnantNumber++
-                    "Stored offcut " + remnantNumber
-                } else {
-                    fullSheetNumber++
-                    "New Sheet " + fullSheetNumber
-                }
-                root.addView(text(heading, 19f))
-                sheet.pieces.forEach { p ->
-                    val rotation = if (p.rotated) " • rotated" else ""
-                    root.addView(
-                        text(
+                var fullSheetNumber = 0
+                var remnantNumber = 0
+                sheets.forEach { sheet ->
+                    val heading = if (sheet.usedStoredRemnant) {
+                        remnantNumber++
+                        "Stored offcut " + remnantNumber
+                    } else {
+                        fullSheetNumber++
+                        "New Sheet " + fullSheetNumber
+                    }
+                    root.addView(text(heading, 19f))
+                    sheet.pieces.forEach { p ->
+                        val rotation = if (p.rotated) " • rotated" else ""
+                        root.addView(text(
                             p.name + ": " + format(p.width) + " × " + format(p.height) +
-                                    " at (" + format(p.x) + ", " + format(p.y) + ")" + rotation,
+                                " at (" + format(p.x) + ", " + format(p.y) + ")" + rotation,
                             15f
-                        )
-                    )
-                }
-
-                root.addView(
-                    text(
+                        ))
+                    }
+                    root.addView(text(
                         "Used bounding size: " + format(sheet.usedWidth) + " × " + format(sheet.usedHeight),
                         14f
-                    )
-                )
-                root.addView(text("Reusable offcuts / دوبارہ استعمال کے قابل بچے ہوئے ٹکڑے:", 15f))
-                if (sheet.leftovers.isEmpty()) {
-                    root.addView(text("No rectangular offcut remains.", 13f))
-                } else {
-                    sheet.leftovers.forEachIndexed { offcutIndex, offcut ->
-                        root.addView(
-                            text(
+                    ))
+                    root.addView(text("Reusable offcuts / دوبارہ استعمال کے قابل ٹکڑے:", 15f))
+                    if (sheet.leftovers.isEmpty()) {
+                        root.addView(text("No rectangular offcut remains.", 13f))
+                    } else {
+                        sheet.leftovers.forEachIndexed { offcutIndex, offcut ->
+                            root.addView(text(
                                 (offcutIndex + 1).toString() + ". " +
-                                    format(offcut.width) + " × " + format(offcut.height) +
-                                    " inch at (" + format(offcut.x) + ", " + format(offcut.y) + ")",
+                                    format(offcut.width) + " × " + format(offcut.height) + " inch",
                                 14f
-                            )
-                        )
+                            ))
+                        }
                     }
                 }
             }
