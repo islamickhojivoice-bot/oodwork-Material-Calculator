@@ -365,7 +365,10 @@ class MainActivity : AppCompatActivity() {
                 )
             }.groupBy { Pair(it.name, it.unit) }.values.map { sameItems ->
                 val first = sameItems.first()
-                first.copy(note = sameItems.map { it.note }.filter { it.isNotBlank() }.distinct().joinToString("; "))
+                first.copy(
+                    quantity = sameItems.sumOf { it.quantity },
+                    note = sameItems.map { it.note }.filter { it.isNotBlank() }.distinct().joinToString("; ")
+                )
             }.toMutableList()
 
             if ((drawerCountValue ?: 0) > 0) {
