@@ -725,6 +725,8 @@ class MainActivity : AppCompatActivity() {
                 val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
                 root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 18f))
                 root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
+                val totalArea = materialPieces.sumOf { it.width * it.height * it.quantity }
+                root.addView(text("Total required area: " + format(totalArea) + " sq.in", 15f))
 
                 var fullSheetNumber = 0
                 var remnantNumber = 0
