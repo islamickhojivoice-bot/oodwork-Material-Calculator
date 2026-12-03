@@ -48,7 +48,7 @@ class MainActivity: AppCompatActivity() {
             lines.add(MaterialLine("1½-inch screws",hinges*4.0+2,"pcs"))
         }
         if(lines.isEmpty()) lines.add(MaterialLine("Custom material",1.0,"pcs"))
-        lines.forEach { item -> list.addView(TextView(this).apply{text=item.name+": "+item.qty+" "+item.unit;textSize=17f;padding=12})}
+        lines.forEach { item -> list.addView(TextView(this).apply{text=item.name+": "+item.qty+" "+item.unit;textSize=17f;setPadding(12,12,12,12)})}
         val add=Button(this).apply{text="Add Your Own Material / اپنا سامان شامل کریں"}
         root.addView(add); add.setOnClickListener{addCustomMaterial(root,list)}
         val back=Button(this).apply{text="Back"};root.addView(back);back.setOnClickListener{showHome()}
@@ -62,7 +62,7 @@ class MainActivity: AppCompatActivity() {
         val add=Button(this).apply{text="Add"}
         root.addView(name);root.addView(qty);root.addView(unit);root.addView(add)
         add.setOnClickListener{
-            list.addView(TextView(this).apply{text=name.text.toString()+": "+qty.text.toString()+" "+unit.text.toString();textSize=17f;padding=12})
+            list.addView(TextView(this).apply{text=name.text.toString()+": "+qty.text.toString()+" "+unit.text.toString();textSize=17f;setPadding(12,12,12,12)})
             name.setText("");qty.setText("");unit.setText("")
         }
     }
