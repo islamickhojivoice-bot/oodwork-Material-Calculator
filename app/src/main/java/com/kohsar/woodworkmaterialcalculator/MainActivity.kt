@@ -689,9 +689,22 @@ class MainActivity : AppCompatActivity() {
             if (materials.isEmpty()) {
                 root.addView(text("No automatic hardware rule matched the entered information.", 14f))
             } else {
+                val materialQuantityFields = mutableListOf<Pair<MaterialLine, EditText>>()
                 materials.forEach { line ->
-                    val note = if (line.note.isNotEmpty()) " — " + line.note else ""
-                    root.addView(text(line.name + ": " + format(line.quantity) + " " + line.unit + note, 15f))
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(0, dp(4), 0, dp(4))
+                    }
+                    row.addView(text(line.name + " (" + line.unit + ")", 16f))
+                    val quantity = field("Quantity").apply {
+                        inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setText(format(line.quantity))
+                    }
+                    row.addView(quantity)
+                    if (line.note.isNotBlank()) row.addView(text(line.note, 12f))
+                    root.addView(row)
+                    materialQuantityFields.add(Pair(line, quantity))
                 }
             }
 
@@ -746,6 +759,15 @@ class MainActivity : AppCompatActivity() {
             val finish = button("Finish Project & Save Offcuts / کام مکمل، بچا سامان محفوظ کریں")
             root.addView(finish)
             finish.setOnClickListener {
+                materialQuantityFields.forEach { (line, input) ->
+                    val edited = input.text.toString().trim().toDoubleOrNull()
+                    if (edited == null || !edited.isFinite() || edited < 0.0) {
+                        input.error = "Enter a valid quantity (0 or more)"
+                        Toast.makeText(this, "ہر سامان کی درست quantity درج کریں", Toast.LENGTH_LONG).show()
+                        return@setOnClickListener
+                    }
+                    line.quantity = edited
+                }
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Finish this project?")
                     .setMessage("This will save the remaining offcuts as inventory for your next project. Do this only after this project is complete.")
