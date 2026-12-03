@@ -399,6 +399,7 @@ class MainActivity : AppCompatActivity() {
 
         while (remaining.isNotEmpty()) {
             var bestCount = 0
+            var bestStart = -1
             var bestLayout: SheetLayout? = null
 
             for (start in remaining.indices) {
@@ -411,6 +412,7 @@ class MainActivity : AppCompatActivity() {
                     trial.add(candidate)
                     if (trial.size > bestCount) {
                         bestCount = trial.size
+                        bestStart = start
                         bestLayout = layout
                     }
                 }
@@ -427,7 +429,7 @@ class MainActivity : AppCompatActivity() {
 
             sheets.add(bestLayout)
             repeat(bestCount) {
-                remaining.removeAt(0)
+                remaining.removeAt(bestStart)
             }
         }
 
