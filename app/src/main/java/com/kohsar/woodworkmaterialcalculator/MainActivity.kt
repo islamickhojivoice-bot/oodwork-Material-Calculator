@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private val sheetWidth = 48.0
     private val sheetHeight = 96.0
     private var kerf = 0.125
+    // Preview calculations never change inventory. These are committed only when the user finishes the project.
+    private val pendingOffcuts = linkedMapOf<String, String>()
 
     private val ratePrefs by lazy {
         getSharedPreferences("material_rates", MODE_PRIVATE)
@@ -593,7 +595,7 @@ class MainActivity : AppCompatActivity() {
         val encoded = allOffcuts.joinToString(";") {
             format(it.width) + "," + format(it.height)
         }
-        ratePrefs.edit().putString(remnantKey, encoded).apply()
+        pendingOffcuts[materialType] = encoded
         return layouts.filter { it.pieces.isNotEmpty() }
     }
 
@@ -659,6 +661,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCuttingResult(work: String, pieces: List<CutPiece>, materials: List<MaterialLine>) {
+        pendingOffcuts.clear()
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -729,7 +732,27 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val back = button("Back / دوبارہ Calculation")
+            root.addView(text("Calculation is a preview. Inventory will not change until you finish this project.", 14f))
+            val finish = button("Finish Project & Save Offcuts / کام مکمل، بچا سامان محفوظ کریں")
+            root.addView(finish)
+            finish.setOnClickListener {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Finish this project?")
+                    .setMessage("This will save the remaining offcuts as inventory for your next project. Do this only after this project is complete.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Finish & Save") { _, _ ->
+                        val editor = ratePrefs.edit()
+                        pendingOffcuts.forEach { (materialType, encoded) ->
+                            editor.putString("offcuts_" + materialType, encoded)
+                        }
+                        editor.apply()
+                        pendingOffcuts.clear()
+                        Toast.makeText(this, "Offcuts saved for next project / بچا سامان محفوظ ہو گیا", Toast.LENGTH_LONG).show()
+                        showHome()
+                    }
+                    .show()
+            }
+            val back = button("Back / Recalculate")
             root.addView(back)
             back.setOnClickListener { showHome() }
         } catch (e: IllegalArgumentException) {
