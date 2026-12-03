@@ -946,51 +946,154 @@ class MainActivity : AppCompatActivity() {
 
     private fun exportSavedProject(record: org.json.JSONObject, projectName: String, mime: String) {
         try {
-            val bitmap = android.graphics.Bitmap.createBitmap(1240, 1754, android.graphics.Bitmap.Config.ARGB_8888)
+            val lines = mutableListOf<Pair<String, Boolean>>()
+            fun addLine(value: String, bold: Boolean = false) {
+                lines.add(Pair(value, bold))
+            }
+
+            addLine("WOODWORK MATERIAL CALCULATOR", true)
+            addLine(projectName, true)
+            val date = java.text.SimpleDateFormat(
+                "dd-MM-yyyy HH:mm", java.util.Locale.getDefault()
+            ).format(java.util.Date(record.optLong("createdAt")))
+            addLine("Date: " + date)
+            addLine("Work: " + record.optString("work"))
+            addLine("Stock: 48 x 96 inches    Kerf: " + record.optString("kerf"))
+            addLine("CUTTING PIECES", true)
+
+            val pieces = record.optJSONArray("pieces") ?: org.json.JSONArray()
+            for (i in 0 until pieces.length()) {
+                val p = pieces.getJSONObject(i)
+                addLine(
+                    p.optString("name") + " | " +
+                            p.optString("width") + " x " + p.optString("height") +
+                            " in | Qty " + p.optInt("quantity") +
+                            " | " + p.optString("material")
+                )
+            }
+
+            addLine("MATERIAL / HARDWARE", true)
+            val materials = record.optJSONArray("materials") ?: org.json.JSONArray()
+            for (i in 0 until materials.length()) {
+                val m = materials.getJSONObject(i)
+                addLine(
+                    m.optString("name") + ": " +
+                            m.optString("quantity") + " " + m.optString("unit")
+                )
+            }
+            addLine("Reference rates are not included in this bill.")
+
+            val pageWidthPx = 1240
+            val lineHeight = 48
+            val topBottom = 120
+            val bitmapHeight = max(1754, topBottom + lines.size * lineHeight)
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                pageWidthPx,
+                bitmapHeight,
+                android.graphics.Bitmap.Config.ARGB_8888
+            )
             val canvas = android.graphics.Canvas(bitmap)
             canvas.drawColor(android.graphics.Color.WHITE)
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 30f }
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.BLACK
+                textSize = 30f
+            }
+
             var y = 90f
-            fun drawLine(value: String, bold: Boolean = false) {
-                paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
-                val words = value.split(" "); var current = ""
+            fun drawWrapped(value: String, bold: Boolean = false) {
+                paint.typeface = if (bold) {
+                    android.graphics.Typeface.DEFAULT_BOLD
+                } else {
+                    android.graphics.Typeface.DEFAULT
+                }
+                val words = value.split(" ")
+                var current = ""
                 for (word in words) {
                     val next = if (current.isEmpty()) word else current + " " + word
-                    if (paint.measureText(next) > 1120 && current.isNotEmpty()) { canvas.drawText(current, 60f, y, paint); y += 42f; current = word } else current = next
+                    if (paint.measureText(next) > 1120 && current.isNotEmpty()) {
+                        canvas.drawText(current, 60f, y, paint)
+                        y += 42f
+                        current = word
+                    } else {
+                        current = next
+                    }
                 }
-                if (current.isNotEmpty()) { canvas.drawText(current, 60f, y, paint); y += 48f }
+                if (current.isNotEmpty()) {
+                    canvas.drawText(current, 60f, y, paint)
+                    y += lineHeight
+                }
             }
-            drawLine("WOODWORK MATERIAL CALCULATOR", true)
-            drawLine(projectName, true)
-            val date = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(record.optLong("createdAt")))
-            drawLine("Date: " + date); drawLine("Work: " + record.optString("work"))
-            drawLine("Stock: 48 x 96 inches    Kerf: " + record.optString("kerf"))
-            drawLine("CUTTING PIECES", true)
-            val pieces = record.optJSONArray("pieces") ?: org.json.JSONArray()
-            for (i in 0 until pieces.length()) { val p = pieces.getJSONObject(i); drawLine(p.optString("name") + " | " + p.optString("width") + " x " + p.optString("height") + " in | Qty " + p.optInt("quantity") + " | " + p.optString("material")) }
-            drawLine("MATERIAL / HARDWARE", true)
-            val materials = record.optJSONArray("materials") ?: org.json.JSONArray()
-            for (i in 0 until materials.length()) { val m = materials.getJSONObject(i); drawLine(m.optString("name") + ": " + m.optString("quantity") + " " + m.optString("unit")) }
-            drawLine("Reference rates are not included in this bill.")
+
+            lines.forEach { (value, bold) -> drawWrapped(value, bold) }
+
             val output = java.io.ByteArrayOutputStream()
             if (mime == "application/pdf") {
                 val pdf = android.graphics.pdf.PdfDocument()
-                val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
-                page.canvas.drawBitmap(bitmap, null, android.graphics.Rect(0, 0, 595, 842), null)
-                pdf.finishPage(page); pdf.writeTo(output); pdf.close()
+                val a4Width = 595
+                val a4Height = 842
+                val scale = a4Width.toFloat() / bitmap.width.toFloat()
+                val scaledPageHeight = (bitmap.height * scale).toInt()
+                var sourceTop = 0
+                var pageNumber = 1
+                while (sourceTop < bitmap.height) {
+                    val sourceHeight = minOf(
+                        bitmap.height - sourceTop,
+                        (a4Height / scale).toInt()
+                    )
+                    val page = pdf.startPage(
+                        android.graphics.pdf.PdfDocument.PageInfo.Builder(
+                            a4Width, a4Height, pageNumber
+                        ).create()
+                    )
+                    val src = android.graphics.Rect(
+                        0, sourceTop, bitmap.width, sourceTop + sourceHeight
+                    )
+                    val dst = android.graphics.Rect(
+                        0, 0, a4Width, (sourceHeight * scale).toInt()
+                    )
+                    page.canvas.drawBitmap(bitmap, src, dst, null)
+                    pdf.finishPage(page)
+                    sourceTop += sourceHeight
+                    pageNumber++
+                }
+                pdf.writeTo(output)
+                pdf.close()
             } else {
-                val fmt = if (mime == "image/png") android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG
+                val fmt = if (mime == "image/png") {
+                    android.graphics.Bitmap.CompressFormat.PNG
+                } else {
+                    android.graphics.Bitmap.CompressFormat.JPEG
+                }
                 bitmap.compress(fmt, 95, output)
             }
+
             bitmap.recycle()
             pendingExportBytes = output.toByteArray()
-            val ext = when (mime) { "application/pdf" -> "pdf"; "image/png" -> "png"; else -> "jpg" }
+            val ext = when (mime) {
+                "application/pdf" -> "pdf"
+                "image/png" -> "png"
+                else -> "jpg"
+            }
             val safe = projectName.replace(Regex("[^A-Za-z0-9_-]"), "_")
-            val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(android.content.Intent.CATEGORY_OPENABLE); type = mime; putExtra(android.content.Intent.EXTRA_TITLE, safe + "_bill." + ext) }
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_CREATE_DOCUMENT
+            ).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                type = mime
+                putExtra(
+                    android.content.Intent.EXTRA_TITLE,
+                    safe + "_bill." + ext
+                )
+            }
             startActivityForResult(intent, 4102)
-        } catch (e: Exception) { Toast.makeText(this, "Export failed: " + e.message, Toast.LENGTH_LONG).show() }
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Export failed: " + e.message,
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
-
     @Deprecated("Deprecated API; kept for compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
