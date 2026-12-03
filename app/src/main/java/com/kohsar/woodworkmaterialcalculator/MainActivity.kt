@@ -212,6 +212,29 @@ class MainActivity : AppCompatActivity() {
         drawerRow.addView(drawerCount, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(drawerRow)
 
+        val kitchenDoorCount = field("Kitchen side-opening doors")
+        val upwardDoorCount = field("Upward-opening doors")
+        val kitchenHingeCount = field("Kitchen hinge quantity")
+        fun addCountField(label: String, input: EditText) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(text(label, 14f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(row)
+        }
+        addCountField("Kitchen doors", kitchenDoorCount)
+        addCountField("Upward doors", upwardDoorCount)
+        addCountField("Kitchen hinges (actual count)", kitchenHingeCount)
+
+        root.addView(text("Drawer channel size", 14f))
+        val channelSize = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("10", "12", "14", "16", "18")
+            )
+        }
+        root.addView(channelSize)
+
         root.addView(text("Add required cutting pieces", 18f))
         val pieceContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -283,7 +306,11 @@ class MainActivity : AppCompatActivity() {
             val materials = calculateWorkshopMaterials(
                 work.selectedItem.toString(),
                 doorHeight.text.toString().toDoubleOrNull(),
-                drawerCount.text.toString().toIntOrNull()
+                drawerCount.text.toString().toIntOrNull(),
+                kitchenDoorCount.text.toString().toIntOrNull(),
+                upwardDoorCount.text.toString().toIntOrNull(),
+                kitchenHingeCount.text.toString().toIntOrNull(),
+                channelSize.selectedItem.toString().toIntOrNull()
             )
             showCuttingResult(
                 material.selectedItem.toString(),
@@ -473,7 +500,15 @@ class MainActivity : AppCompatActivity() {
         return sheets
     }
 
-    private fun calculateWorkshopMaterials(work: String, doorHeight: Double?, drawerCount: Int?): List<MaterialLine> {
+    private fun calculateWorkshopMaterials(
+        work: String,
+        doorHeight: Double?,
+        drawerCount: Int?,
+        kitchenDoorCount: Int?,
+        upwardDoorCount: Int?,
+        kitchenHingeCount: Int?,
+        channelSize: Int?
+    ): List<MaterialLine> {
         val result = mutableListOf<MaterialLine>()
 
         if (work == "Room Door" && doorHeight != null) {
@@ -495,14 +530,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (work == "Kitchen Almari") {
-            result.add(MaterialLine("PVC Edge Tape", 1.0, "roll/lot", "Kitchen edge finishing; exact quantity remains editable"))
-            result.add(MaterialLine("Gola / Aluminium Profile", 1.0, "lot", "Kitchen profile; exact quantity remains editable"))
-            result.add(MaterialLine("L- Patti / کونی", 1.0, "lot", "Front edge support; exact quantity remains editable"))
-            result.add(MaterialLine("Silicone", 1.0, "tube", "Kitchen installation allowance"))
-            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Kitchen assembly allowance"))
-            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Kitchen assembly allowance"))
-            result.add(MaterialLine("Kitchen Hinge", 1.0, "lot", "Quantity depends on door count"))
-            result.add(MaterialLine("Kitchen Leg / Paye", 1.0, "lot", "Quantity depends on base layout"))
+            result.add(MaterialLine("PVC Edge Tape", 1.0, "lot", "Enter/edit actual running length after edge measurement"))
+            result.add(MaterialLine("Gola / Aluminium Profile", 1.0, "lot", "Enter/edit actual running length after measurement"))
+            result.add(MaterialLine("L- Patti / کونی", 1.0, "lot", "Front edge support; enter actual length"))
+            result.add(MaterialLine("Silicone", 1.0, "tube", "Provisional allowance; edit to actual use"))
+            result.add(MaterialLine("Glue / Gilue", 1.0, "pack", "Provisional allowance; edit to actual use"))
+            result.add(MaterialLine("Samad Bond", 1.0, "pack", "Provisional allowance; edit to actual use"))
+            if ((kitchenDoorCount ?: 0) > 0) {
+                result.add(MaterialLine("Kitchen Side-opening Doors", kitchenDoorCount!!.toDouble(), "doors", "Door count entered by user"))
+            }
+            if ((kitchenHingeCount ?: 0) > 0) {
+                result.add(MaterialLine("Kitchen Hinge", kitchenHingeCount!!.toDouble(), "pcs", "Actual hinge count entered by user"))
+                result.add(MaterialLine("1/2-inch Screw", kitchenHingeCount!!.toDouble() * 4.0, "pcs", "4 screws per hinge; kitchen screw size per workshop rule"))
+            }
+            if ((upwardDoorCount ?: 0) > 0) {
+                result.add(MaterialLine("Lift-Up / Gas Stay Mechanism", upwardDoorCount!!.toDouble(), "sets", "One set per upward door as editable starting quantity"))
+            }
+            if ((drawerCount ?: 0) > 0 && channelSize != null) {
+                result.add(MaterialLine("Drawer Channel " + channelSize + "-inch", drawerCount!!.toDouble(), "sets", "One pair/set per drawer; verify actual fitting"))
+            }
+            result.add(MaterialLine("Kitchen Leg / Paye", 1.0, "lot", "Quantity depends on base layout; edit after layout"))
         }
 
         if (work == "Dressing Almari") {
