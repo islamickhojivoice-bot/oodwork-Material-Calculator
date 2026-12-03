@@ -690,6 +690,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(text("Cutting Result", 24f))
         root.addView(text(work + " • Stock 48 × 96 inches", 17f))
         root.addView(text("Rule: Lamination = Box / باکس؛ Lasani = Door / دروازہ", 15f))
+            root.addView(text("Room Door: 45-inch = 4 Qabza = 16 × 1-inch screws; 33-inch or less = 3 Qabza = 12 screws.", 13f))
         root.addView(text("Kerf: " + String.format("%.3f", kerf) + " inch", 14f))
 
         try {
