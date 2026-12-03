@@ -28,7 +28,8 @@ data class SheetLayout(
     val pieces: MutableList<PlacedPiece>,
     val usedWidth: Double,
     val usedHeight: Double,
-    val leftovers: List<Remnant>
+    val leftovers: List<Remnant>,
+    val usedStoredRemnant: Boolean
 )
 
 data class MaterialLine(
@@ -402,18 +403,32 @@ class MainActivity : AppCompatActivity() {
         val pieces: MutableList<PlacedPiece> = mutableListOf(),
         val free: MutableList<FreeRect> = mutableListOf(),
         var usedWidth: Double = 0.0,
-        var usedHeight: Double = 0.0
+        var usedHeight: Double = 0.0,
+        val fromStoredRemnant: Boolean = false
     )
 
     // Guillotine packing: every cut divides one free rectangle into two
     // non-overlapping rectangles. These offcuts can accept later pieces.
-    private fun calculateSheets(input: List<CutPiece>): List<SheetLayout> {
+    private fun calculateSheets(input: List<CutPiece>, materialType: String): List<SheetLayout> {
         val remaining = expandPieces(input)
             .sortedWith(compareByDescending<CutPiece> { it.width * it.height }
                 .thenByDescending { max(it.width, it.height) })
             .toMutableList()
 
         val working = mutableListOf<WorkingSheet>()
+        val remnantKey = "offcuts_" + materialType
+        val stored = ratePrefs.getString(remnantKey, "") ?: ""
+        val storedRects = stored.split(";").mapNotNull { entry ->
+            val values = entry.split(",").mapNotNull { it.toDoubleOrNull() }
+            if (values.size == 2 && values[0] > 0.0 && values[1] > 0.0) {
+                FreeRect(0.0, 0.0, values[0], values[1])
+            } else null
+        }
+        storedRects.forEach { rect ->
+            val existing = WorkingSheet(fromStoredRemnant = true)
+            existing.free.add(rect)
+            working.add(existing)
+        }
 
         for (piece in remaining) {
             var chosenSheet = -1
@@ -528,8 +543,17 @@ class MainActivity : AppCompatActivity() {
                 sheet.usedWidth,
                 sheet.usedHeight,
                 sheet.free.filter { it.width > 1e-6 && it.height > 1e-6 }
-                    .map { Remnant(it.width, it.height, it.x, it.y) }
+                    .map { Remnant(it.width, it.height, it.x, it.y) },
+                sheet.fromStoredRemnant
             )
+        }.also { layouts ->
+            // Keep unused old offcuts and all newly-created rectangular offcuts
+            // in an offline inventory separated by sheet material.
+            val allOffcuts = layouts.flatMap { it.leftovers }
+            val encoded = allOffcuts.joinToString(";") {
+                format(it.width) + "," + format(it.height)
+            }
+            ratePrefs.edit().putString(remnantKey, encoded).apply()
         }
     }
 
@@ -607,7 +631,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(text("Kerf: " + String.format("%.3f", kerf) + " inch", 14f))
 
         try {
-            val sheets = calculateSheets(pieces)
+            val sheets = calculateSheets(pieces, material)
 
             root.addView(text("Material / Hardware List", 20f))
             if (materials.isEmpty()) {
@@ -621,10 +645,22 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            root.addView(text("Sheets required: " + sheets.size, 20f))
+            val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }
+            val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
+            root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 20f))
+            root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
 
-            sheets.forEachIndexed { index, sheet ->
-                root.addView(text("Sheet " + (index + 1), 19f))
+            var fullSheetNumber = 0
+            var remnantNumber = 0
+            sheets.forEach { sheet ->
+                val heading = if (sheet.usedStoredRemnant) {
+                    remnantNumber++
+                    "Stored offcut " + remnantNumber
+                } else {
+                    fullSheetNumber++
+                    "New Sheet " + fullSheetNumber
+                }
+                root.addView(text(heading, 19f))
                 sheet.pieces.forEach { p ->
                     val rotation = if (p.rotated) " • rotated" else ""
                     root.addView(
