@@ -189,6 +189,10 @@ class MainActivity : AppCompatActivity() {
         root.addView(historyButton)
         historyButton.setOnClickListener { showProjectHistory() }
 
+        val backupButton = button("Backup / Restore Data")
+        root.addView(backupButton)
+        backupButton.setOnClickListener { showBackupRestoreOptions() }
+
         root.addView(text("Work / Item — select all that apply", 16f))
         val workOptions = linkedMapOf<String, CheckBox>()
         listOf("Dressing Almari", "Kitchen Almari", "Room Door", "Custom Work").forEach { option ->
@@ -815,6 +819,130 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    private var pendingBackupBytes: ByteArray? = null
+
+    private fun showBackupRestoreOptions() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Backup / Restore Data")
+            .setItems(arrayOf("Backup Data / بیک اپ بنائیں", "Restore Data / ڈیٹا واپس لائیں")) { _, which ->
+                if (which == 0) createBackupFile() else openRestoreFile()
+            }
+            .show()
+    }
+
+    private fun createBackupFile() {
+        try {
+            val root = org.json.JSONObject()
+            root.put("app", "Woodwork Material Calculator")
+            root.put("version", 1)
+            root.put("createdAt", System.currentTimeMillis())
+
+            val prefsObject = org.json.JSONObject()
+            ratePrefs.all.forEach { (key, value) ->
+                val item = org.json.JSONObject()
+                when (value) {
+                    is String -> {
+                        item.put("type", "string")
+                        item.put("value", value)
+                    }
+                    is Float -> {
+                        item.put("type", "float")
+                        item.put("value", value.toDouble())
+                    }
+                    is Int -> {
+                        item.put("type", "int")
+                        item.put("value", value)
+                    }
+                    is Long -> {
+                        item.put("type", "long")
+                        item.put("value", value)
+                    }
+                    is Boolean -> {
+                        item.put("type", "boolean")
+                        item.put("value", value)
+                    }
+                    is Set<*> -> {
+                        item.put("type", "string_set")
+                        val array = org.json.JSONArray()
+                        value.forEach { entry -> if (entry != null) array.put(entry.toString()) }
+                        item.put("value", array)
+                    }
+                }
+                prefsObject.put(key, item)
+            }
+            root.put("preferences", prefsObject)
+
+            pendingBackupBytes = root.toString(2).toByteArray(Charsets.UTF_8)
+            val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(
+                    android.content.Intent.EXTRA_TITLE,
+                    "woodwork_material_calculator_backup.json"
+                )
+            }
+            startActivityForResult(intent, 4103)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Backup failed: " + e.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openRestoreFile() {
+        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        startActivityForResult(intent, 4104)
+    }
+
+    private fun restoreBackupFromUri(uri: android.net.Uri) {
+        try {
+            val raw = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalArgumentException("Backup file could not be read")
+            val root = org.json.JSONObject(String(raw, Charsets.UTF_8))
+            if (root.optString("app") != "Woodwork Material Calculator") {
+                throw IllegalArgumentException("This is not a Woodwork Material Calculator backup")
+            }
+            val prefsObject = root.optJSONObject("preferences")
+                ?: throw IllegalArgumentException("Backup data is incomplete")
+
+            val editor = ratePrefs.edit().clear()
+            val keys = prefsObject.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val item = prefsObject.getJSONObject(key)
+                when (item.optString("type")) {
+                    "string" -> editor.putString(key, item.optString("value"))
+                    "float" -> editor.putFloat(key, item.optDouble("value").toFloat())
+                    "int" -> editor.putInt(key, item.optInt("value"))
+                    "long" -> editor.putLong(key, item.optLong("value"))
+                    "boolean" -> editor.putBoolean(key, item.optBoolean("value"))
+                    "string_set" -> {
+                        val array = item.optJSONArray("value") ?: org.json.JSONArray()
+                        val set = linkedSetOf<String>()
+                        for (i in 0 until array.length()) set.add(array.optString(i))
+                        editor.putStringSet(key, set)
+                    }
+                    else -> throw IllegalArgumentException("Unknown backup data type for: $key")
+                }
+            }
+            if (!editor.commit()) throw IllegalStateException("Could not save restored data")
+
+            Toast.makeText(
+                this,
+                "Backup restored successfully / بیک اپ کامیابی سے واپس آ گیا",
+                Toast.LENGTH_LONG
+            ).show()
+            showHome()
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Restore failed: " + (e.message ?: "Invalid backup"),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private fun saveProjectRecord(
         projectName: String,
         work: String,
@@ -1102,6 +1230,27 @@ class MainActivity : AppCompatActivity() {
             if (resultCode == RESULT_OK && data?.data != null && bytes != null) {
                 try { contentResolver.openOutputStream(data.data!!)?.use { it.write(bytes) }; Toast.makeText(this, "Bill exported successfully", Toast.LENGTH_LONG).show() }
                 catch (e: Exception) { Toast.makeText(this, "Could not save bill: " + e.message, Toast.LENGTH_LONG).show() }
+            }
+        } else if (requestCode == 4103) {
+            val bytes = pendingBackupBytes; pendingBackupBytes = null
+            if (resultCode == RESULT_OK && data?.data != null && bytes != null) {
+                try {
+                    contentResolver.openOutputStream(data.data!!)?.use { it.write(bytes) }
+                    Toast.makeText(this, "Backup saved successfully / بیک اپ محفوظ ہو گیا", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not save backup: " + e.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        } else if (requestCode == 4104) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Restore backup?")
+                    .setMessage("Current local calculator data will be replaced by the selected backup.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Restore") { _, _ ->
+                        restoreBackupFromUri(data.data!!)
+                    }
+                    .show()
             }
         }
     }
