@@ -185,6 +185,10 @@ class MainActivity : AppCompatActivity() {
             showRateEditor()
         }
 
+        val historyButton = button("Saved Projects / محفوظہ پروجیکٹس")
+        root.addView(historyButton)
+        historyButton.setOnClickListener { showProjectHistory() }
+
         root.addView(text("Work / Item — select all that apply", 16f))
         val workOptions = linkedMapOf<String, CheckBox>()
         listOf("Dressing Almari", "Kitchen Almari", "Room Door", "Custom Work").forEach { option ->
@@ -773,14 +777,27 @@ class MainActivity : AppCompatActivity() {
                     .setMessage("This will save the remaining offcuts as inventory for your next project. Do this only after this project is complete.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Finish & Save") { _, _ ->
-                        val editor = ratePrefs.edit()
-                        pendingOffcuts.forEach { (materialType, encoded) ->
-                            editor.putString("offcuts_" + materialType, encoded)
+                        val projectNameInput = EditText(this).apply {
+                            hint = "Project name / پروجیکٹ کا نام"
                         }
-                        editor.apply()
-                        pendingOffcuts.clear()
-                        Toast.makeText(this, "Offcuts saved for next project / بچا سامان محفوظ ہو گیا", Toast.LENGTH_LONG).show()
-                        showHome()
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Name this project")
+                            .setView(projectNameInput)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Save Project") { _, _ ->
+                                val projectName = projectNameInput.text.toString().trim()
+                                    .ifBlank { "Project " + java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date()) }
+                                saveProjectRecord(projectName, work, pieces, materials, pendingOffcuts)
+                                val editor = ratePrefs.edit()
+                                pendingOffcuts.forEach { (materialType, encoded) ->
+                                    editor.putString("offcuts_" + materialType, encoded)
+                                }
+                                editor.apply()
+                                pendingOffcuts.clear()
+                                Toast.makeText(this, "Project and offcuts saved / پروجیکٹ اور بچا سامان محفوظ", Toast.LENGTH_LONG).show()
+                                showHome()
+                            }
+                            .show()
                     }
                     .show()
             }
@@ -794,6 +811,125 @@ class MainActivity : AppCompatActivity() {
             back.setOnClickListener { showHome() }
         }
 
+        setContentView(scroll)
+    }
+
+
+    private fun saveProjectRecord(
+        projectName: String,
+        work: String,
+        pieces: List<CutPiece>,
+        materials: List<MaterialLine>,
+        offcuts: Map<String, String>
+    ) {
+        val id = System.currentTimeMillis().toString()
+        val record = org.json.JSONObject()
+        record.put("id", id)
+        record.put("name", projectName)
+        record.put("work", work)
+        record.put("createdAt", System.currentTimeMillis())
+        record.put("kerf", kerf)
+
+        val pieceArray = org.json.JSONArray()
+        pieces.forEach { piece ->
+            pieceArray.put(org.json.JSONObject().apply {
+                put("name", piece.name)
+                put("width", piece.width)
+                put("height", piece.height)
+                put("quantity", piece.quantity)
+                put("material", piece.material)
+            })
+        }
+        record.put("pieces", pieceArray)
+
+        val materialArray = org.json.JSONArray()
+        materials.forEach { line ->
+            materialArray.put(org.json.JSONObject().apply {
+                put("name", line.name)
+                put("quantity", line.quantity)
+                put("unit", line.unit)
+                put("note", line.note)
+            })
+        }
+        record.put("materials", materialArray)
+
+        val offcutObject = org.json.JSONObject()
+        offcuts.forEach { (material, encoded) -> offcutObject.put(material, encoded) }
+        record.put("offcuts", offcutObject)
+
+        val savedIds = ratePrefs.getStringSet("saved_project_ids", emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        savedIds.add(id)
+        ratePrefs.edit()
+            .putString("project_" + id, record.toString())
+            .putStringSet("saved_project_ids", savedIds)
+            .apply()
+    }
+
+    private fun showProjectHistory() {
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        scroll.addView(root)
+        root.addView(text("Saved Projects / محفوظہ پروجیکٹس", 23f))
+
+        val ids = ratePrefs.getStringSet("saved_project_ids", emptySet())
+            ?.toList()?.sortedDescending() ?: emptyList()
+        if (ids.isEmpty()) {
+            root.addView(text("ابھی کوئی پروجیکٹ محفوظ نہیں۔", 16f))
+        } else {
+            ids.forEach { id ->
+                val raw = ratePrefs.getString("project_" + id, null)
+                if (raw != null) {
+                    try {
+                        val record = org.json.JSONObject(raw)
+                        val name = record.optString("name", "Project")
+                        val work = record.optString("work", "")
+                        val date = java.text.SimpleDateFormat(
+                            "dd-MM-yyyy  HH:mm", java.util.Locale.getDefault()
+                        ).format(java.util.Date(record.optLong("createdAt")))
+                        val open = button("$name  •  $date")
+                        root.addView(open)
+                        root.addView(text(work, 13f))
+                        open.setOnClickListener {
+                            val detail = StringBuilder()
+                            detail.append("Work: ").append(work).append("\\n\\n")
+                            detail.append("Cutting Pieces:\\n")
+                            val pieces = record.optJSONArray("pieces") ?: org.json.JSONArray()
+                            for (i in 0 until pieces.length()) {
+                                val p = pieces.getJSONObject(i)
+                                detail.append(p.optString("name")).append(" — ")
+                                    .append(p.optString("width")).append(" × ")
+                                    .append(p.optString("height")).append(" inch × ")
+                                    .append(p.optInt("quantity")).append(" [")
+                                    .append(p.optString("material")).append("]\\n")
+                            }
+                            detail.append("\\nMaterial / Hardware:\\n")
+                            val materials = record.optJSONArray("materials") ?: org.json.JSONArray()
+                            for (i in 0 until materials.length()) {
+                                val m = materials.getJSONObject(i)
+                                detail.append(m.optString("name")).append(": ")
+                                    .append(m.optString("quantity")).append(" ")
+                                    .append(m.optString("unit")).append("\\n")
+                            }
+                            android.app.AlertDialog.Builder(this)
+                                .setTitle(name)
+                                .setMessage(detail.toString())
+                                .setPositiveButton("Close", null)
+                                .show()
+                        }
+                    } catch (_: Exception) {
+                        root.addView(text("A saved project record could not be opened.", 13f))
+                    }
+                }
+            }
+        }
+
+        val back = button("Back")
+        root.addView(back)
+        back.setOnClickListener { showHome() }
         setContentView(scroll)
     }
 
