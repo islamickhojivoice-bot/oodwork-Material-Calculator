@@ -22,10 +22,13 @@ data class PlacedPiece(
     val rotated: Boolean
 )
 
+data class Remnant(val width: Double, val height: Double, val x: Double, val y: Double)
+
 data class SheetLayout(
     val pieces: MutableList<PlacedPiece>,
     val usedWidth: Double,
-    val usedHeight: Double
+    val usedHeight: Double,
+    val leftovers: List<Remnant>
 )
 
 data class MaterialLine(
@@ -394,113 +397,140 @@ class MainActivity : AppCompatActivity() {
     private fun fits(w: Double, h: Double): Boolean =
         w <= sheetWidth + 1e-9 && h <= sheetHeight + 1e-9
 
-    private fun packSheet(pieces: MutableList<CutPiece>): SheetLayout? {
-        if (pieces.isEmpty()) return null
+    private data class FreeRect(val x: Double, val y: Double, val width: Double, val height: Double)
+    private data class WorkingSheet(
+        val pieces: MutableList<PlacedPiece> = mutableListOf(),
+        val free: MutableList<FreeRect> = mutableListOf(),
+        var usedWidth: Double = 0.0,
+        var usedHeight: Double = 0.0
+    )
 
-        val placed = mutableListOf<PlacedPiece>()
-        var x = 0.0
-        var y = 0.0
-        var rowHeight = 0.0
-        var usedWidth = 0.0
-        var usedHeight = 0.0
-
-        for (piece in pieces) {
-            val normalW = piece.width
-            val normalH = piece.height
-            val rotatedW = piece.height
-            val rotatedH = piece.width
-
-            var pw = normalW
-            var ph = normalH
-            var rotated = false
-
-            if (!fits(pw, ph)) {
-                if (fits(rotatedW, rotatedH)) {
-                    pw = rotatedW
-                    ph = rotatedH
-                    rotated = true
-                } else {
-                    return null
-                }
-            }
-
-            if (x > 0 && x + pw > sheetWidth + 1e-9) {
-                x = 0.0
-                y += rowHeight + kerf
-                rowHeight = 0.0
-            }
-
-            if (y + ph > sheetHeight + 1e-9) {
-                return null
-            }
-
-            placed.add(
-                PlacedPiece(
-                    piece.name,
-                    pw,
-                    ph,
-                    x,
-                    y,
-                    rotated
-                )
-            )
-
-            x += pw + kerf
-            rowHeight = max(rowHeight, ph)
-            usedWidth = max(usedWidth, x - kerf)
-            usedHeight = max(usedHeight, y + ph)
-        }
-
-        return SheetLayout(placed, usedWidth, usedHeight)
-    }
-
+    // Guillotine packing: every cut divides one free rectangle into two
+    // non-overlapping rectangles. These offcuts can accept later pieces.
     private fun calculateSheets(input: List<CutPiece>): List<SheetLayout> {
         val remaining = expandPieces(input)
-            .sortedByDescending { max(it.width, it.height) }
+            .sortedWith(compareByDescending<CutPiece> { it.width * it.height }
+                .thenByDescending { max(it.width, it.height) })
             .toMutableList()
 
-        val sheets = mutableListOf<SheetLayout>()
+        val working = mutableListOf<WorkingSheet>()
 
-        while (remaining.isNotEmpty()) {
-            var bestIndices: List<Int> = emptyList()
-            var bestLayout: SheetLayout? = null
+        for (piece in remaining) {
+            var chosenSheet = -1
+            var chosenRect = -1
+            var chosenW = 0.0
+            var chosenH = 0.0
+            var chosenRotated = false
+            var bestScore = Double.POSITIVE_INFINITY
 
-            for (start in remaining.indices) {
-                val trialPieces = mutableListOf<CutPiece>()
-                val trialIndices = mutableListOf<Int>()
-
-                for (i in start until remaining.size) {
-                    val candidate = remaining[i]
-                    val test = trialPieces.toMutableList()
-                    test.add(candidate)
-                    val layout = packSheet(test) ?: continue
-
-                    trialPieces.add(candidate)
-                    trialIndices.add(i)
-
-                    if (trialIndices.size > bestIndices.size) {
-                        bestIndices = trialIndices.toList()
-                        bestLayout = layout
+            fun consider(sheetIndex: Int, rectIndex: Int, rect: FreeRect) {
+                val orientations = listOf(
+                    Triple(piece.width, piece.height, false),
+                    Triple(piece.height, piece.width, true)
+                )
+                for ((w, h, rotated) in orientations.distinctBy { Pair(it.first, it.second) }) {
+                    val requiredW = w + if (rect.width - w > 1e-9) kerf else 0.0
+                    val requiredH = h + if (rect.height - h > 1e-9) kerf else 0.0
+                    if (requiredW <= rect.width + 1e-9 && requiredH <= rect.height + 1e-9) {
+                        val dw = rect.width - requiredW
+                        val dh = rect.height - requiredH
+                        val score = minOf(dw, dh) * 100000.0 + max(dw, dh)
+                        if (score < bestScore) {
+                            bestScore = score
+                            chosenSheet = sheetIndex
+                            chosenRect = rectIndex
+                            chosenW = w
+                            chosenH = h
+                            chosenRotated = rotated
+                        }
                     }
                 }
             }
 
-            if (bestLayout == null || bestIndices.isEmpty()) {
+            // Search all existing sheet offcuts first, before opening a new sheet.
+            for (si in working.indices) {
+                for (ri in working[si].free.indices) {
+                    consider(si, ri, working[si].free[ri])
+                }
+            }
+
+            if (chosenSheet == -1) {
+                val fresh = WorkingSheet()
+                fresh.free.add(FreeRect(0.0, 0.0, sheetWidth, sheetHeight))
+                working.add(fresh)
+                val si = working.lastIndex
+                for (ri in working[si].free.indices) {
+                    consider(si, ri, working[si].free[ri])
+                }
+            }
+
+            if (chosenSheet == -1) {
                 throw IllegalArgumentException(
-                    "Piece " + remaining.first().name + " (" +
-                            remaining.first().width + " × " +
-                            remaining.first().height +
-                            ") does not fit in 48 × 96."
+                    "Piece ${piece.name} (${piece.width} × ${piece.height}) does not fit in 48 × 96."
                 )
             }
 
-            sheets.add(bestLayout)
-            bestIndices.sortedDescending().forEach { index ->
-                remaining.removeAt(index)
+            val target = working[chosenSheet]
+            val freeRect = target.free.removeAt(chosenRect)
+            target.pieces.add(
+                PlacedPiece(
+                    piece.name, chosenW, chosenH,
+                    freeRect.x, freeRect.y, chosenRotated
+                )
+            )
+            target.usedWidth = max(target.usedWidth, freeRect.x + chosenW)
+            target.usedHeight = max(target.usedHeight, freeRect.y + chosenH)
+
+            val remW = freeRect.width - chosenW
+            val remH = freeRect.height - chosenH
+            val gapX = if (remW > 1e-9) kerf else 0.0
+            val gapY = if (remH > 1e-9) kerf else 0.0
+            val rightW = remW - gapX
+            val bottomH = remH - gapY
+
+            // Choose a guillotine split that preserves the larger useful offcut.
+            if (rightW > 1e-9 || bottomH > 1e-9) {
+                val rightArea = rightW * freeRect.height
+                val bottomArea = freeRect.width * bottomH
+                if (rightArea >= bottomArea) {
+                    if (rightW > 1e-9) {
+                        target.free.add(FreeRect(
+                            freeRect.x + chosenW + gapX, freeRect.y,
+                            rightW, freeRect.height
+                        ))
+                    }
+                    if (bottomH > 1e-9) {
+                        target.free.add(FreeRect(
+                            freeRect.x, freeRect.y + chosenH + gapY,
+                            chosenW, bottomH
+                        ))
+                    }
+                } else {
+                    if (bottomH > 1e-9) {
+                        target.free.add(FreeRect(
+                            freeRect.x, freeRect.y + chosenH + gapY,
+                            freeRect.width, bottomH
+                        ))
+                    }
+                    if (rightW > 1e-9) {
+                        target.free.add(FreeRect(
+                            freeRect.x + chosenW + gapX, freeRect.y,
+                            rightW, chosenH
+                        ))
+                    }
+                }
             }
         }
 
-        return sheets
+        return working.map { sheet ->
+            SheetLayout(
+                sheet.pieces,
+                sheet.usedWidth,
+                sheet.usedHeight,
+                sheet.free.filter { it.width > 1e-6 && it.height > 1e-6 }
+                    .map { Remnant(it.width, it.height, it.x, it.y) }
+            )
+        }
     }
 
     private fun calculateWorkshopMaterials(
@@ -606,15 +636,27 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                val leftW = max(0.0, sheetWidth - sheet.usedWidth)
-                val leftH = max(0.0, sheetHeight - sheet.usedHeight)
                 root.addView(
                     text(
-                        "Used: " + format(sheet.usedWidth) + " × " + format(sheet.usedHeight) +
-                                " | remaining edge: " + format(leftW) + " × " + format(leftH),
+                        "Used bounding size: " + format(sheet.usedWidth) + " × " + format(sheet.usedHeight),
                         14f
                     )
                 )
+                root.addView(text("Reusable offcuts / دوبارہ استعمال کے قابل بچے ہوئے ٹکڑے:", 15f))
+                if (sheet.leftovers.isEmpty()) {
+                    root.addView(text("No rectangular offcut remains.", 13f))
+                } else {
+                    sheet.leftovers.forEachIndexed { offcutIndex, offcut ->
+                        root.addView(
+                            text(
+                                (offcutIndex + 1).toString() + ". " +
+                                    format(offcut.width) + " × " + format(offcut.height) +
+                                    " inch at (" + format(offcut.x) + ", " + format(offcut.y) + ")",
+                                14f
+                            )
+                        )
+                    }
+                }
             }
 
             val back = button("Back / دوبارہ Calculation")
