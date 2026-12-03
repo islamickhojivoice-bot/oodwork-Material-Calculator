@@ -685,12 +685,9 @@ class MainActivity : AppCompatActivity() {
                 result.add(MaterialLine("Kitchen Hinge", kitchenHingeCount!!.toDouble(), "pcs", "Actual hinge count entered by user"))
                 result.add(MaterialLine("1/2-inch Screw", kitchenHingeCount!!.toDouble() * 4.0, "pcs", "4 screws per hinge; kitchen screw size per workshop rule"))
             }
-            if ((upwardDoorCount ?: 0) > 0) {
-                result.add(MaterialLine("Lift-Up / Gas Stay Mechanism", upwardDoorCount!!.toDouble(), "sets", "Starting estimate: confirm actual fitting quantity"))
-            }
-            if ((drawerCount ?: 0) > 0 && channelSize != null) {
-                result.add(MaterialLine("Drawer Channel " + channelSize + "-inch", drawerCount!!.toDouble(), "sets", "Starting estimate: one pair/set per drawer; confirm actual fitting"))
-            }
+            // Gas-stay and drawer-channel quantities are intentionally not inferred.
+            // Their fitting count depends on the actual design; enter confirmed quantities
+            // as material lines once the manual hardware editor is available.
         }
 
         // Edge tape, profiles, adhesives and legs depend on the actual design.
