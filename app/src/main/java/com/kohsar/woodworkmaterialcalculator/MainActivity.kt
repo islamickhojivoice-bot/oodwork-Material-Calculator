@@ -28,6 +28,13 @@ data class SheetLayout(
     val usedHeight: Double
 )
 
+data class MaterialLine(
+    val name: String,
+    var quantity: Double,
+    val unit: String,
+    val note: String = ""
+)
+
 class MainActivity : AppCompatActivity() {
 
     private val sheetWidth = 48.0
@@ -186,6 +193,25 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(work)
 
+        root.addView(text("Automatic hardware rules / خودکار hardware calculation", 18f))
+        root.addView(text("صرف وہ rules شامل ہیں جو آپ کے workshop rules میں واضح ہیں؛ باقی items بعد میں editable ہوں گے۔", 13f))
+
+        val doorHeight = field("Door height (inch)")
+        val doorHeightRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        doorHeightRow.addView(text("Room Door Height", 15f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        doorHeightRow.addView(doorHeight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(doorHeightRow)
+
+        val drawerCount = field("Drawer quantity")
+        val drawerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        drawerRow.addView(text("Drawers", 15f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        drawerRow.addView(drawerCount, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(drawerRow)
+
         root.addView(text("Add required cutting pieces", 18f))
         val pieceContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -254,7 +280,17 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            showCuttingResult(material.selectedItem.toString(), work.selectedItem.toString(), pieces)
+            val materials = calculateWorkshopMaterials(
+                work.selectedItem.toString(),
+                doorHeight.text.toString().toDoubleOrNull(),
+                drawerCount.text.toString().toIntOrNull()
+            )
+            showCuttingResult(
+                material.selectedItem.toString(),
+                work.selectedItem.toString(),
+                pieces,
+                materials
+            )
         }
 
         root.addView(text("مثال: 18 × 96 کے 2 pieces ایک 48 × 96 sheet میں آ سکتے ہیں؛ بچا ہوا حصہ بھی result میں دکھایا جائے گا۔", 13f))
@@ -437,7 +473,31 @@ class MainActivity : AppCompatActivity() {
         return sheets
     }
 
-    private fun showCuttingResult(material: String, work: String, pieces: List<CutPiece>) {
+    private fun calculateWorkshopMaterials(work: String, doorHeight: Double?, drawerCount: Int?): List<MaterialLine> {
+        val result = mutableListOf<MaterialLine>()
+
+        if (work == "Room Door" && doorHeight != null) {
+            val hinges = when {
+                doorHeight == 45.0 -> 4.0
+                doorHeight <= 33.0 -> 3.0
+                else -> 0.0
+            }
+            if (hinges > 0) {
+                result.add(MaterialLine("Door Hinge / Qabza", hinges, "pcs", "Workshop rule"))
+                result.add(MaterialLine("Hinge Screw", hinges * 4.0, "pcs", "4 screws per qabza"))
+            }
+        }
+
+        if ((drawerCount ?: 0) > 0) {
+            val drawers = drawerCount!!.toDouble()
+            result.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
+            result.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per handles"))
+        }
+
+        return result
+    }
+
+    private fun showCuttingResult(material: String, work: String, pieces: List<CutPiece>, materials: List<MaterialLine>) {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -451,6 +511,18 @@ class MainActivity : AppCompatActivity() {
 
         try {
             val sheets = calculateSheets(pieces)
+
+            root.addView(text("Material / Hardware List", 20f))
+            if (materials.isEmpty()) {
+                root.addView(text("No automatic hardware rule matched the entered information.", 14f))
+            } else {
+                materials.forEach { line ->
+                    val note = if (line.note.isNotEmpty()) " — " + line.note else ""
+                    root.addView(
+                        text(line.name + ": " + format(line.quantity) + " " + line.unit + note, 15f)
+                    )
+                }
+            }
 
             root.addView(text("Sheets required: " + sheets.size, 20f))
 
