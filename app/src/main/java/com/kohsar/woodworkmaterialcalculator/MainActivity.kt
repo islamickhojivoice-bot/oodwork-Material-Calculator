@@ -296,7 +296,8 @@ class MainActivity : AppCompatActivity() {
 
         addPieceRow()
         addPieceRow()
-        val sketchJson = ratePrefs.getString("pending_sketch_pieces", null)        if (!sketchJson.isNullOrBlank()) {
+        val sketchJson = ratePrefs.getString("pending_sketch_pieces", null)
+        if (!sketchJson.isNullOrBlank()) {
             try {
                 val sketchArray = org.json.JSONArray(sketchJson)
                 while (pieceContainer.childCount < sketchArray.length()) addPieceRow()
@@ -616,7 +617,8 @@ class MainActivity : AppCompatActivity() {
             val remW = freeRect.width - chosenW
             val remH = freeRect.height - chosenH
             val gapX = if (remW > 1e-9) kerf else 0.0
-            val gapY = if (remH > 1e-9) kerf else 0.0            val rightW = remW - gapX
+            val gapY = if (remH > 1e-9) kerf else 0.0
+            val rightW = remW - gapX
             val bottomH = remH - gapY
 
             // Choose a guillotine split that preserves the larger useful offcut.
@@ -764,7 +766,8 @@ class MainActivity : AppCompatActivity() {
             groups.forEach { (materialType, materialPieces) ->
                 root.addView(text("===== " + materialType + " Sheet =====", 21f))
                 val sheets = calculateSheets(materialPieces, materialType)
-                val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }                val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
+                val fullSheetsUsed = sheets.count { !it.usedStoredRemnant }
+                val storedRemnantsUsed = sheets.count { it.usedStoredRemnant }
                 root.addView(text("New 48 × 96 sheets required: " + fullSheetsUsed, 18f))
                 root.addView(text("Stored offcuts used: " + storedRemnantsUsed, 16f))
                 val totalArea = materialPieces.sumOf { it.width * it.height * it.quantity }
@@ -1060,7 +1063,8 @@ class MainActivity : AppCompatActivity() {
                         val date = java.text.SimpleDateFormat(
                             "dd-MM-yyyy  HH:mm", java.util.Locale.getDefault()
                         ).format(java.util.Date(record.optLong("createdAt")))
-                        val open = button("$name  •  $date")                        root.addView(open)
+                        val open = button("$name  •  $date")
+                        root.addView(open)
                         root.addView(text(work, 13f))
                         open.setOnClickListener {
                             val detail = StringBuilder()
@@ -1190,7 +1194,8 @@ class MainActivity : AppCompatActivity() {
                 for (word in words) {
                     val next = if (current.isEmpty()) word else current + " " + word
                     if (paint.measureText(next) > 1120 && current.isNotEmpty()) {
-                        canvas.drawText(current, 60f, y, paint)                        y += 42f
+                        canvas.drawText(current, 60f, y, paint)
+                        y += 42f
                         current = word
                     } else {
                         current = next
@@ -1208,7 +1213,8 @@ class MainActivity : AppCompatActivity() {
             if (mime == "application/pdf") {
                 val pdf = android.graphics.pdf.PdfDocument()
                 val a4Width = 595
-                val a4Height = 842                val scale = a4Width.toFloat() / bitmap.width.toFloat()
+                val a4Height = 842
+                val scale = a4Width.toFloat() / bitmap.width.toFloat()
                 val scaledPageHeight = (bitmap.height * scale).toInt()
                 var sourceTop = 0
                 var pageNumber = 1
