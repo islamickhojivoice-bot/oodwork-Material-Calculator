@@ -537,7 +537,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        return working.map { sheet ->
+        val layouts = working.map { sheet ->
             SheetLayout(
                 sheet.pieces,
                 sheet.usedWidth,
@@ -546,15 +546,17 @@ class MainActivity : AppCompatActivity() {
                     .map { Remnant(it.width, it.height, it.x, it.y) },
                 sheet.fromStoredRemnant
             )
-        }.also { layouts ->
-            // Keep unused old offcuts and all newly-created rectangular offcuts
-            // in an offline inventory separated by sheet material.
-            val allOffcuts = layouts.flatMap { it.leftovers }
-            val encoded = allOffcuts.joinToString(";") {
-                format(it.width) + "," + format(it.height)
-            }
-            ratePrefs.edit().putString(remnantKey, encoded).apply()
         }
+        // Persist every remaining offcut, including stored pieces not needed
+        // for this calculation; show only stock actually used in this result.
+        val allOffcuts = working.flatMap { sheet ->
+            sheet.free.filter { it.width > 1e-6 && it.height > 1e-6 }
+        }
+        val encoded = allOffcuts.joinToString(";") {
+            format(it.width) + "," + format(it.height)
+        }
+        ratePrefs.edit().putString(remnantKey, encoded).apply()
+        return layouts.filter { it.pieces.isNotEmpty() }
     }
 
     private fun calculateWorkshopMaterials(
