@@ -365,25 +365,28 @@ class MainActivity : AppCompatActivity() {
             val kitchenHingeCountValue = kitchenHingeCount.text.toString().toIntOrNull()
             val channelSizeValue = channelSize.selectedItem.toString().toIntOrNull()
 
-            val combinedMaterials = selectedWorks.flatMap { selectedWork ->
+            val rawMaterials = selectedWorks.flatMap { selectedWork ->
                 calculateWorkshopMaterials(
                     selectedWork, doorHeightValue, drawerCountValue,
                     kitchenDoorCountValue, upwardDoorCountValue,
                     kitchenHingeCountValue, channelSizeValue
                 )
-            }.groupBy { Pair(it.name, it.unit) }.values.map { sameItems ->
+            }.toMutableList()
+
+            if ((drawerCountValue ?: 0) > 0) {
+                val drawers = drawerCountValue!!.toDouble()
+                rawMaterials.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
+                rawMaterials.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per drawer handles"))
+            }
+
+            // Aggregate all hardware/material lines together so the same item is never shown twice.
+            val combinedMaterials = rawMaterials.groupBy { Pair(it.name, it.unit) }.values.map { sameItems ->
                 val first = sameItems.first()
                 first.copy(
                     quantity = sameItems.sumOf { it.quantity },
                     note = sameItems.map { it.note }.filter { it.isNotBlank() }.distinct().joinToString("; ")
                 )
             }.toMutableList()
-
-            if ((drawerCountValue ?: 0) > 0) {
-                val drawers = drawerCountValue!!.toDouble()
-                combinedMaterials.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
-                combinedMaterials.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per drawer handles"))
-            }
 
             showCuttingResult(selectedWorks.joinToString(" + "), pieces, combinedMaterials)
         }
