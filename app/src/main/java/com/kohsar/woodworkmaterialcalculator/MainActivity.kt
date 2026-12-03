@@ -385,7 +385,7 @@ class MainActivity : AppCompatActivity() {
                 "Kitchen hinges" to (kitchenHingeCountText to kitchenHingeCountValue)
             )
             val invalidCount = countInputs.firstOrNull { (_, input) ->
-                input.first.isNotEmpty() && (input.second == null || input.second < 0)
+                input.first.isNotEmpty() && (input.second?.let { it < 0 } ?: true)
             }
             if (invalidCount != null) {
                 Toast.makeText(this, "${invalidCount.first}: quantity صفر یا مثبت مکمل عدد ہونی چاہیے", Toast.LENGTH_LONG).show()
