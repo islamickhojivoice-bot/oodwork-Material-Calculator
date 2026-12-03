@@ -642,7 +642,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (hinges > 0) {
                 result.add(MaterialLine("Door Hinge / Qabza", hinges, "pcs", "Workshop rule"))
-                result.add(MaterialLine("Hinge Screw", hinges * 4.0, "pcs", "4 screws per qabza"))
+                result.add(MaterialLine("1-inch Screw", hinges * 4.0, "pcs", "4 screws per qabza; room-door screw size"))
             }
         }
 
