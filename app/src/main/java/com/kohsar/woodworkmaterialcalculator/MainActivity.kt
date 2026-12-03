@@ -185,20 +185,16 @@ class MainActivity : AppCompatActivity() {
             showRateEditor()
         }
 
-        root.addView(text("Work / Item", 16f))
-        val work = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                listOf(
-                    "Dressing Almari",
-                    "Kitchen Almari",
-                    "Room Door",
-                    "Custom Work"
-                )
-            )
+        root.addView(text("Work / Item — select all that apply", 16f))
+        val workOptions = linkedMapOf<String, CheckBox>()
+        listOf("Dressing Almari", "Kitchen Almari", "Room Door", "Custom Work").forEach { option ->
+            val check = CheckBox(this).apply {
+                text = option
+                isChecked = option == "Dressing Almari"
+            }
+            workOptions[option] = check
+            root.addView(check)
         }
-        root.addView(work)
 
         root.addView(text("Automatic hardware rules / خودکار hardware calculation", 18f))
         root.addView(text("صرف وہ rules شامل ہیں جو آپ کے workshop rules میں واضح ہیں؛ باقی items بعد میں editable ہوں گے۔", 13f))
@@ -348,20 +344,37 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val materials = calculateWorkshopMaterials(
-                work.selectedItem.toString(),
-                doorHeight.text.toString().toDoubleOrNull(),
-                drawerCount.text.toString().toIntOrNull(),
-                kitchenDoorCount.text.toString().toIntOrNull(),
-                upwardDoorCount.text.toString().toIntOrNull(),
-                kitchenHingeCount.text.toString().toIntOrNull(),
-                channelSize.selectedItem.toString().toIntOrNull()
-            )
-            showCuttingResult(
-                work.selectedItem.toString(),
-                pieces,
-                materials
-            )
+            val selectedWorks = workOptions.filterValues { it.isChecked }.keys.toList()
+            if (selectedWorks.isEmpty()) {
+                Toast.makeText(this, "کم از کم ایک Work منتخب کریں", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val doorHeightValue = doorHeight.text.toString().toDoubleOrNull()
+            val drawerCountValue = drawerCount.text.toString().toIntOrNull()
+            val kitchenDoorCountValue = kitchenDoorCount.text.toString().toIntOrNull()
+            val upwardDoorCountValue = upwardDoorCount.text.toString().toIntOrNull()
+            val kitchenHingeCountValue = kitchenHingeCount.text.toString().toIntOrNull()
+            val channelSizeValue = channelSize.selectedItem.toString().toIntOrNull()
+
+            val combinedMaterials = selectedWorks.flatMap { selectedWork ->
+                calculateWorkshopMaterials(
+                    selectedWork, doorHeightValue, drawerCountValue,
+                    kitchenDoorCountValue, upwardDoorCountValue,
+                    kitchenHingeCountValue, channelSizeValue
+                )
+            }.groupBy { Pair(it.name, it.unit) }.values.map { sameItems ->
+                val first = sameItems.first()
+                first.copy(note = sameItems.map { it.note }.filter { it.isNotBlank() }.distinct().joinToString("; "))
+            }.toMutableList()
+
+            if ((drawerCountValue ?: 0) > 0) {
+                val drawers = drawerCountValue!!.toDouble()
+                combinedMaterials.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
+                combinedMaterials.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per drawer handles"))
+            }
+
+            showCuttingResult(selectedWorks.joinToString(" + "), pieces, combinedMaterials)
         }
 
         root.addView(text("مثال: 18 × 96 کے 2 pieces ایک 48 × 96 sheet میں آ سکتے ہیں؛ بچا ہوا حصہ بھی result میں دکھایا جائے گا۔", 13f))
@@ -620,12 +633,6 @@ class MainActivity : AppCompatActivity() {
                 result.add(MaterialLine("Door Hinge / Qabza", hinges, "pcs", "Workshop rule"))
                 result.add(MaterialLine("Hinge Screw", hinges * 4.0, "pcs", "4 screws per qabza"))
             }
-        }
-
-        if ((drawerCount ?: 0) > 0) {
-            val drawers = drawerCount!!.toDouble()
-            result.add(MaterialLine("Chadar Handle", drawers * 2.0, "pcs", "2 handles per drawer"))
-            result.add(MaterialLine("1-inch Screw", drawers * 8.0, "pcs", "8 screws per handles"))
         }
 
         if (work == "Kitchen Almari") {
