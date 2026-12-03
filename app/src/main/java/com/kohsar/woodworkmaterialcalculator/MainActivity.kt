@@ -226,6 +226,7 @@ class MainActivity : AppCompatActivity() {
         val kitchenDoorCount = field("Kitchen side-opening doors")
         val upwardDoorCount = field("Upward-opening doors")
         val kitchenHingeCount = field("Kitchen hinge quantity")
+        val roomDoorHingeOverride = field("Manual room-door hinge count (optional)")
         fun addCountField(label: String, input: EditText) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(text(label, 14f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -235,6 +236,7 @@ class MainActivity : AppCompatActivity() {
         addCountField("Kitchen doors", kitchenDoorCount)
         addCountField("Upward doors", upwardDoorCount)
         addCountField("Kitchen hinges (actual count)", kitchenHingeCount)
+        addCountField("Room-door hinges (manual override)", roomDoorHingeOverride)
 
         root.addView(text("Drawer channel size", 14f))
         val channelSize = Spinner(this).apply {
@@ -363,12 +365,14 @@ class MainActivity : AppCompatActivity() {
             val kitchenDoorCountText = kitchenDoorCount.text.toString().trim()
             val upwardDoorCountText = upwardDoorCount.text.toString().trim()
             val kitchenHingeCountText = kitchenHingeCount.text.toString().trim()
+            val roomDoorHingeOverrideText = roomDoorHingeOverride.text.toString().trim()
 
             val doorHeightValue = doorHeightText.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
             val drawerCountValue = drawerCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
             val kitchenDoorCountValue = kitchenDoorCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
             val upwardDoorCountValue = upwardDoorCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
             val kitchenHingeCountValue = kitchenHingeCountText.takeIf { it.isNotEmpty() }?.toIntOrNull()
+            val roomDoorHingeOverrideValue = roomDoorHingeOverrideText.takeIf { it.isNotEmpty() }?.toIntOrNull()
             val channelSizeValue = channelSize.selectedItem.toString().toIntOrNull()
 
             if (doorHeightText.isNotEmpty() &&
@@ -382,7 +386,8 @@ class MainActivity : AppCompatActivity() {
                 "Drawers" to (drawerCountText to drawerCountValue),
                 "Kitchen doors" to (kitchenDoorCountText to kitchenDoorCountValue),
                 "Upward doors" to (upwardDoorCountText to upwardDoorCountValue),
-                "Kitchen hinges" to (kitchenHingeCountText to kitchenHingeCountValue)
+                "Kitchen hinges" to (kitchenHingeCountText to kitchenHingeCountValue),
+                "Room-door hinges" to (roomDoorHingeOverrideText to roomDoorHingeOverrideValue)
             )
             val invalidCount = countInputs.firstOrNull { (_, input) ->
                 input.first.isNotEmpty() && (input.second?.let { it < 0 } ?: true)
@@ -396,7 +401,7 @@ class MainActivity : AppCompatActivity() {
                 calculateWorkshopMaterials(
                     selectedWork, doorHeightValue, drawerCountValue,
                     kitchenDoorCountValue, upwardDoorCountValue,
-                    kitchenHingeCountValue, channelSizeValue
+                    kitchenHingeCountValue, channelSizeValue, roomDoorHingeOverrideValue
                 )
             }.toMutableList()
 
@@ -659,18 +664,21 @@ class MainActivity : AppCompatActivity() {
         kitchenDoorCount: Int?,
         upwardDoorCount: Int?,
         kitchenHingeCount: Int?,
-        channelSize: Int?
+        channelSize: Int?,
+        roomDoorHingeOverride: Int?
     ): List<MaterialLine> {
         val result = mutableListOf<MaterialLine>()
 
-        if (work == "Room Door" && doorHeight != null) {
-            val hinges = when {
+        if (work == "Room Door") {
+            // Known sizes use the confirmed workshop rule. Other sizes require a manual count.
+            val hinges = roomDoorHingeOverride?.toDouble() ?: when {
                 doorHeight == 45.0 -> 4.0
-                doorHeight <= 33.0 -> 3.0
+                doorHeight != null && doorHeight <= 33.0 -> 3.0
                 else -> 0.0
             }
-            if (hinges > 0) {
-                result.add(MaterialLine("Door Hinge / Qabza", hinges, "pcs", "Workshop rule"))
+            if (hinges > 0.0) {
+                val note = if (roomDoorHingeOverride != null) "Manual hinge count entered by user" else "Confirmed workshop size rule"
+                result.add(MaterialLine("Door Hinge / Qabza", hinges, "pcs", note))
                 result.add(MaterialLine("1-inch Screw", hinges * 4.0, "pcs", "4 screws per qabza; room-door screw size"))
             }
         }
