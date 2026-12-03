@@ -304,21 +304,45 @@ class MainActivity : AppCompatActivity() {
             for (i in 0 until pieceContainer.childCount) {
                 val row = pieceContainer.getChildAt(i) as LinearLayout
                 val name = (row.getChildAt(0) as EditText).text.toString().trim()
-                val width = (row.getChildAt(1) as EditText).text.toString().toDoubleOrNull()
-                val height = (row.getChildAt(2) as EditText).text.toString().toDoubleOrNull()
-                val qty = (row.getChildAt(3) as EditText).text.toString().toIntOrNull()
-                val pieceMaterial = (row.getChildAt(4) as Spinner).selectedItem.toString()
+                val widthText = (row.getChildAt(1) as EditText).text.toString().trim()
+                val heightText = (row.getChildAt(2) as EditText).text.toString().trim()
+                val qtyText = (row.getChildAt(3) as EditText).text.toString().trim()
 
-                if (name.isNotEmpty() && width != null && height != null && qty != null && qty > 0) {
-                    pieces.add(CutPiece(name, width, height, qty, pieceMaterial))
+                // Completely empty rows are optional; partially filled rows are errors.
+                if (name.isEmpty() && widthText.isEmpty() && heightText.isEmpty() && qtyText.isEmpty()) {
+                    continue
                 }
+                val width = widthText.toDoubleOrNull()
+                val height = heightText.toDoubleOrNull()
+                val qty = qtyText.toIntOrNull()
+                if (name.isEmpty() || width == null || height == null || qty == null) {
+                    Toast.makeText(this, "Piece ${i + 1}: نام، چوڑائی، لمبائی اور quantity مکمل درج کریں", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (!width.isFinite() || !height.isFinite() || width <= 0.0 || height <= 0.0 || qty <= 0) {
+                    Toast.makeText(this, "Piece ${i + 1}: سائز اور quantity صفر سے زیادہ ہونی چاہیے", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val fitsStock = (width <= sheetWidth && height <= sheetHeight) ||
+                        (height <= sheetWidth && width <= sheetHeight)
+                if (!fitsStock) {
+                    Toast.makeText(this, "Piece ${i + 1}: ${width} × ${height} inch، 48 × 96 sheet میں نہیں آ سکتا", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val pieceMaterial = (row.getChildAt(4) as Spinner).selectedItem.toString()
+                pieces.add(CutPiece(name, width, height, qty, pieceMaterial))
             }
 
-            val k = kerfField.text.toString().toDoubleOrNull()
-            kerf = if (k != null && k >= 0) k else 0.125
+            val kText = kerfField.text.toString().trim()
+            val k = kText.toDoubleOrNull()
+            if (k == null || !k.isFinite() || k < 0.0 || k >= minOf(sheetWidth, sheetHeight)) {
+                Toast.makeText(this, "Kerf درست درج کریں؛ منفی یا بہت بڑا سائز درست نہیں", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            kerf = k
 
             if (pieces.isEmpty()) {
-                Toast.makeText(this, "کم از کم ایک piece درج کریں", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "کم از کم ایک مکمل piece درج کریں", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
